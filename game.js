@@ -760,11 +760,138 @@
     return mesh;
   }
 
+  // === Extra GTA-Style Interconnected Cross-City Boulevards inside Kathmandu Valley! ===
+  const EXTRA_ROAD_DEFS = [
+    {
+      name: 'NEW BANESHWOR · ARANIKO BLVD',
+      np: 'नयाँ बानेश्वर · मैतीघर',
+      yBias: 0.09,
+      pts: [
+        new THREE.Vector3(-275, 1.8, 170),  // Kalanki Junction
+        new THREE.Vector3(-125, 1.3, 132),  // Tripureshwor
+        new THREE.Vector3(10, 1.2, 115),    // Maitighar Mandala Roundabout
+        new THREE.Vector3(132, 1.0, 165),   // New Baneshwor
+        new THREE.Vector3(230, 0.5, 220),   // Koteshwor Junction
+      ],
+    },
+    {
+      name: 'DURBAR MARG · ROYAL AVENUE',
+      np: 'दरबारमार्ग · धरहरा',
+      yBias: 0.13,
+      pts: [
+        new THREE.Vector3(65, 2.0, -285),   // Maharajgunj Junction
+        new THREE.Vector3(38, 1.6, -140),   // Lazimpat
+        new THREE.Vector3(15, 1.4, -15),    // Durbar Marg / Ratnapark
+        new THREE.Vector3(10, 1.2, 115),    // Maitighar Mandala Roundabout
+        new THREE.Vector3(78, 1.6, 255),    // Patan / Pulchowk
+        new THREE.Vector3(165, 2.5, 375),   // Satdobato Junction
+      ],
+    },
+    {
+      name: 'THAMEL · BOUDDHA CROSSWAY',
+      np: 'ठमेल · चाबहिल मार्ग',
+      yBias: 0.17,
+      pts: [
+        new THREE.Vector3(-305, 2.5, -15),  // Swayambhu Junction
+        new THREE.Vector3(-145, 1.6, -32),  // Thamel
+        new THREE.Vector3(15, 1.4, -15),    // Durbar Marg Crossroads
+        new THREE.Vector3(145, 1.4, -82),   // Gaushala / Pashupati
+        new THREE.Vector3(260, 1.5, -155),  // Chabahil / Bouddha Junction
+      ],
+    },
+  ];
+
+  const extraRoads = []; // Each: { name, np, yBias, frames: [{ pos, tangent, right }] }
+  const sharedAsphaltMat = new THREE.MeshStandardMaterial({ map: makeAsphaltTex(), roughness: 0.78, metalness: 0.08 });
+
+  function buildExtraCityRoads() {
+    for (const def of EXTRA_ROAD_DEFS) {
+      const curve = new THREE.CatmullRomCurve3(def.pts, false, 'catmullrom', 0.4);
+      const segs = 90;
+      const frames = [];
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      let distAcc = 0;
+
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const pos = curve.getPointAt(u);
+        const tangent = curve.getTangentAt(u).normalize();
+        const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
+        frames.push({ pos, tangent, right });
+
+        if (i > 0) distAcc += pos.distanceTo(frames[i - 1].pos);
+        const lp = pos.clone().addScaledVector(right, -6.6);
+        const rp = pos.clone().addScaledVector(right, 6.6);
+        positions.push(lp.x, pos.y + def.yBias, lp.z);
+        positions.push(rp.x, pos.y + def.yBias, rp.z);
+        uvs.push(0, distAcc * 0.06, 1, distAcc * 0.06);
+
+        if (i < segs) {
+          const b = i * 2;
+          indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, sharedAsphaltMat);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      extraRoads.push({ name: def.name, np: def.np, yBias: def.yBias, frames });
+    }
+
+    // Wide paved roundabout plaza around Maitighar Mandala (10, 1.2, 115)
+    const mandalaPlaza = new THREE.Mesh(
+      new THREE.CylinderGeometry(24, 24, 0.25, 36),
+      sharedAsphaltMat
+    );
+    mandalaPlaza.position.set(10, 1.15, 115);
+    mandalaPlaza.receiveShadow = true;
+    scene.add(mandalaPlaza);
+
+    // Solid Flat Kathmandu Inner Valley City Ground (lets player free-roam anywhere inside Kathmandu!)
+    const ktmCityGround = new THREE.Mesh(
+      new THREE.CylinderGeometry(315, 330, 0.5, 42),
+      new THREE.MeshStandardMaterial({ color: 0x383d36, roughness: 0.94 })
+    );
+    ktmCityGround.position.set(0, 0.6, 20);
+    ktmCityGround.receiveShadow = true;
+    scene.add(ktmCityGround);
+  }
+  buildExtraCityRoads();
+
+  // Check if player is on ANY of the extra cross-city boulevards!
+  function queryExtraRoads(pos) {
+    let bestDistSq = Infinity;
+    let bestRoad = null;
+    let bestFrame = null;
+    for (const r of extraRoads) {
+      for (let i = 0; i < r.frames.length; i += 2) {
+        const f = r.frames[i];
+        const dx = pos.x - f.pos.x;
+        const dz = pos.z - f.pos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestRoad = r;
+          bestFrame = f;
+        }
+      }
+    }
+    return { dist: Math.sqrt(bestDistSq), road: bestRoad, frame: bestFrame };
+  }
+
   // 1. Main Asphalt Road
   buildBand(
     () => -ROAD_HALF_W, (f) => f.pos.y + 0.05,
     () => ROAD_HALF_W, (f) => f.pos.y + 0.05,
-    new THREE.MeshStandardMaterial({ map: makeAsphaltTex(), roughness: 0.78, metalness: 0.08 }),
+    sharedAsphaltMat,
     0.06
   );
 
@@ -907,7 +1034,7 @@
   }
 
   let loadedAssets = 0;
-  const TOTAL_ASSETS = 22;
+  const TOTAL_ASSETS = 24;
 
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
@@ -1155,7 +1282,7 @@
     try {
       const [
         newari, modern, temple, roadSeg, treeTpl, bouddhaTpl, airportTpl,
-        shivaTpl, lakesideTpl, boatTpl, fishtailTpl,
+        shivaTpl, lakesideTpl, boatTpl, fishtailTpl, dharaharaTpl, mandalaTpl,
         tata, tipper, scorpio, micro, plaid, cyber,
         fz, pulsar220, bullet, duke390, mt15,
       ] = await Promise.all([
@@ -1170,6 +1297,8 @@
         loadGLB('assets/pokhara_lakeside_hotel.glb'),
         loadGLB('assets/phewa_boat.glb'),
         loadGLB('assets/machhapuchhre_peak.glb'),
+        loadGLB('assets/dharahara_tower.glb'),
+        loadGLB('assets/maitighar_mandala.glb'),
         loadGLB('assets/tata_truck.glb'),
         loadGLB('assets/tipper_truck.glb'),
         loadGLB('assets/scorpio_suv.glb'),
@@ -1254,6 +1383,37 @@
         boat.scale.set(1.25, 1.25, 1.25);
         scene.add(boat);
         phewaBoats.push({ mesh: boat, phase: b * 0.9, baseY: PHEWA_LEVEL_Y + 0.05 });
+      }
+
+      // 6. Central Kathmandu Landmarks: Maitighar Mandala Roundabout & 46m Dharahara Tower!
+      const mandala = mandalaTpl.clone(true);
+      mandala.position.set(10, 1.25, 115);
+      scene.add(mandala);
+
+      const dharahara = dharaharaTpl.clone(true);
+      dharahara.position.set(-28, 1.15, 22);
+      scene.add(dharahara);
+
+      // Populate Inner City Cross-Boulevards with Nepali Buildings & Trees (clear of intersections!)
+      const junctions = [
+        new THREE.Vector3(10, 0, 115),   // Maitighar
+        new THREE.Vector3(15, 0, -15),   // Durbar Marg
+        new THREE.Vector3(-28, 0, 22),   // Dharahara
+      ];
+      for (const r of extraRoads) {
+        for (let i = 10; i < r.frames.length - 10; i += 8) {
+          const f = r.frames[i];
+          if (junctions.some((j) => Math.hypot(f.pos.x - j.x, f.pos.z - j.z) < 42)) continue;
+          const angleY = Math.atan2(f.tangent.x, f.tangent.z);
+          [-1, 1].forEach((side) => {
+            const bp = f.pos.clone().addScaledVector(f.right, side * 16.5);
+            if (junctions.some((j) => Math.hypot(bp.x - j.x, bp.z - j.z) < 34)) return;
+            const bldg = (i + (side > 0 ? 1 : 0)) % 3 === 0 ? treeTpl.clone(true) : i % 2 === 0 ? newari.clone(true) : modern.clone(true);
+            bldg.position.set(bp.x, f.pos.y - 0.1, bp.z);
+            bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
+            scene.add(bldg);
+          });
+        }
       }
 
       // Place Kathmandu, Pokhara Lakeside, Pumdikot, Sindhuli & Muglin Scenery!
@@ -1813,6 +1973,30 @@
       mmCtx.stroke();
     }
 
+    // Draw GTA-Style Inner City Cross-Boulevards on GPS Mini-Map!
+    mmCtx.strokeStyle = '#94a3b8';
+    mmCtx.lineWidth = 2.5;
+    for (const r of extraRoads) {
+      mmCtx.beginPath();
+      for (let i = 0; i < r.frames.length; i += 3) {
+        const [rx, ry] = toMM(r.frames[i].pos.x, r.frames[i].pos.z);
+        if (i === 0) mmCtx.moveTo(rx, ry);
+        else mmCtx.lineTo(rx, ry);
+      }
+      mmCtx.stroke();
+    }
+
+    // Draw Central Landmarks (Dharahara + Maitighar) on GPS
+    mmCtx.font = 'bold 7px sans-serif';
+    mmCtx.textAlign = 'center';
+    [[10, 115, 'MTG'], [-28, 22, 'DHR']].forEach(([lx, lz, lbl]) => {
+      const [cx, cy] = toMM(lx, lz);
+      mmCtx.fillStyle = '#1e293b';
+      mmCtx.fillRect(cx - 10, cy - 5, 20, 9);
+      mmCtx.fillStyle = '#38bdf8';
+      mmCtx.fillText(lbl, cx, cy + 2);
+    });
+
     // Draw Chowk labels on the Kathmandu Valley GPS Mini-Map!
     mmCtx.font = 'bold 8px sans-serif';
     mmCtx.textAlign = 'center';
@@ -2070,8 +2254,13 @@
     _toP.subVectors(playerPos, frame.pos);
     const latOffset = _toP.dot(frame.right);
     const absLat = Math.abs(latOffset);
-    const isOffRoad = absLat > ROAD_HALF_W;
-    const isMuglinGravel = frame.region === 'muglin';
+
+    // Check GTA-style extra cross-city roads & open Kathmandu Valley free-roam!
+    const extraHit = queryExtraRoads(playerPos);
+    const onExtraRoad = extraHit.dist < 7.2;
+    const inKtmValley = Math.hypot(playerPos.x, playerPos.z - 20) < 310;
+    const isOffRoad = !onExtraRoad && absLat > ROAD_HALF_W;
+    const isMuglinGravel = !onExtraRoad && !inKtmValley && frame.region === 'muglin';
 
     // === 1. Longitudinal Physics with Strict Per-Vehicle Speed Limiter ===
     const absSpeed = Math.abs(forwardVel);
@@ -2167,34 +2356,49 @@
     playerPos.addScaledVector(_fwd, forwardVel * dt);
     playerPos.addScaledVector(_right, lateralVel * dt);
 
-    const targetY = frame.pos.y + (isOffRoad ? -0.04 : 0.05);
+    // Smooth Interpolated Ground Elevation (Fixes hill-climb stepping glitch + supports inner city free-roam!)
+    let targetY;
+    if (onExtraRoad && extraHit.frame) {
+      targetY = extraHit.frame.pos.y + extraHit.road.yBias;
+    } else if (absLat <= SHOULDER_HALF_W + 2) {
+      // Smooth fractional interpolation between adjacent main-road frames
+      const segVec = _slope.subVectors(nextFrame.pos, frame.pos);
+      const segLenSq = Math.max(0.01, segVec.x * segVec.x + segVec.z * segVec.z);
+      const tProj = Math.max(0, Math.min(1, ((playerPos.x - frame.pos.x) * segVec.x + (playerPos.z - frame.pos.z) * segVec.z) / segLenSq));
+      const interpY = frame.pos.y + (nextFrame.pos.y - frame.pos.y) * tProj;
+      targetY = interpY + (isOffRoad ? -0.04 : 0.05);
+    } else if (inKtmValley) {
+      targetY = 0.88; // Flat Kathmandu Valley free-roam ground!
+    } else {
+      targetY = frame.pos.y - 0.05;
+    }
     playerPos.y += (targetY - playerPos.y) * (1 - Math.exp(-16 * dt));
 
-    // Check Cliff-Edge Plunge on Left Gorge/Lake Side (Muglin, Sindhuli & Pokhara!)
+    // Check Cliff-Edge Plunge on Outer Gorge/Lake Sides (Muglin, Sindhuli & Pokhara!)
     const updatedOffset = _toP.subVectors(playerPos, frame.pos).dot(frame.right);
-    if ((frame.region === 'muglin' || frame.region === 'sindhuli' || frame.region === 'pokhara') && updatedOffset < -(SHOULDER_HALF_W + 0.6)) {
+    if (!inKtmValley && !onExtraRoad && (frame.region === 'muglin' || frame.region === 'sindhuli' || frame.region === 'pokhara') && updatedOffset < -(SHOULDER_HALF_W + 0.6)) {
       triggerRiverFall(_fwd, _right, frame.region);
       renderer.render(scene, camera);
       return;
     }
 
-    // Strict Kathmandu Asphalt Curb Boundary (stays cleanly inside the yellow-black curbs even on tight bends!)
-    const maxBound = frame.region === 'kathmandu'
-      ? Math.max(4.4, ROAD_HALF_W - spec.radius - 0.95)
-      : SHOULDER_HALF_W - spec.radius * 0.65;
-
-    if (updatedOffset > maxBound) {
-      playerPos.addScaledVector(frame.right, maxBound - updatedOffset);
-      forwardVel *= 0.88;
-      lateralVel = Math.min(0, lateralVel * -0.25);
-      shakeTimer = Math.max(shakeTimer, 0.12);
-      suspVel = -1.2;
-    } else if (frame.region === 'kathmandu' && updatedOffset < -maxBound) {
-      playerPos.addScaledVector(frame.right, -maxBound - updatedOffset);
-      forwardVel *= 0.88;
-      lateralVel = Math.max(0, lateralVel * -0.25);
-      shakeTimer = Math.max(shakeTimer, 0.12);
-      suspVel = -1.2;
+    // GTA-Style Open Free-Roam inside Kathmandu Valley! Only clamp outer mountain/cliff walls!
+    if (!inKtmValley && !onExtraRoad) {
+      const maxBound = SHOULDER_HALF_W - spec.radius * 0.65;
+      if (updatedOffset > maxBound) {
+        playerPos.addScaledVector(frame.right, maxBound - updatedOffset);
+        forwardVel *= 0.88;
+        lateralVel = Math.min(0, lateralVel * -0.25);
+        shakeTimer = Math.max(shakeTimer, 0.12);
+        suspVel = -1.2;
+      }
+    } else if (frame.region === 'kathmandu' && !inKtmValley && !onExtraRoad) {
+      const outerKtm = Math.max(4.4, ROAD_HALF_W - spec.radius - 0.95);
+      if (updatedOffset > outerKtm) {
+        playerPos.addScaledVector(frame.right, outerKtm - updatedOffset);
+        forwardVel *= 0.88;
+        lateralVel = Math.min(0, lateralVel * -0.25);
+      }
     }
 
     // === Realistic Two-Vehicle Rigid-Body Momentum Impact Physics (BOTH Vehicles React!) ===
@@ -2390,9 +2594,15 @@
     hudSpeed.textContent = String(Math.round(speedKmh));
     hudGear.textContent = String(currentGear);
 
-    // === Live Chowk Zone Pill & Active Quest Progress ===
-    const curChowk = getNearestChowk(frame.u);
-    zonePill.textContent = `${curChowk.en} · ${curChowk.np}`;
+    // === Live Chowk / Inner City Boulevard Zone Pill & Active Quest Progress ===
+    if (onExtraRoad && extraHit.road) {
+      zonePill.textContent = `${extraHit.road.name} · ${extraHit.road.np}`;
+    } else if (inKtmValley && absLat > 16) {
+      zonePill.textContent = 'CENTRAL KATHMANDU · FREE ROAM';
+    } else {
+      const curChowk = getNearestChowk(frame.u);
+      zonePill.textContent = `${curChowk.en} · ${curChowk.np}`;
+    }
     document.querySelectorAll('.ft-btn').forEach((b) => b.classList.toggle('active', b.dataset.region === frame.region));
 
     // Animate & check active Quest

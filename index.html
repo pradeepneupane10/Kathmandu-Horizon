@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEPAL HORIZON — Open-World Kathmandu · Sindhuli · Muglin</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="viewport">
+    <div id="canvas-mount"></div>
+    <div id="nitro-vignette"></div>
+
+    <!-- River Fall Dramatic Banner -->
+    <div id="fall-banner" class="hidden">
+      <div class="fall-title">🌊 TRISHULI RIVER PLUNGE!</div>
+      <div class="fall-sub">Vehicle lost control off the cliff — recovering to left lane...</div>
+    </div>
+
+    <!-- Top Forza Open-World HUD -->
+    <header id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="hud-stats-row">
+          <div class="forza-pill">
+            <span class="pill-label">HORIZON SCORE</span>
+            <span id="hud-score" class="pill-value">0</span>
+          </div>
+          <div class="forza-pill rupees">
+            <span class="pill-label">FREIGHT / CR</span>
+            <span id="hud-rupees" class="pill-value">Rs. 0</span>
+          </div>
+          <div class="forza-pill distance">
+            <span class="pill-label">ODOMETER</span>
+            <span id="hud-dist" class="pill-value">0.0 km</span>
+          </div>
+        </div>
+        <!-- Live Open-World Quest Card -->
+        <div id="quest-card" class="quest-card">
+          <div class="quest-header">
+            <span class="quest-tag">🎯 ACTIVE QUEST</span>
+            <span id="quest-reward" class="quest-reward">+Rs. 2,500</span>
+          </div>
+          <div id="quest-title" class="quest-title">Koteshwor → Kalanki Express</div>
+          <div id="quest-desc" class="quest-desc">Drive to Kalanki Chowk beacon (0.0 km)</div>
+          <div class="quest-bar"><div id="quest-bar-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="zone-pill">🏙️ KATHMANDU RING ROAD</div>
+        <div class="fast-travel-bar">
+          <button class="ft-btn active" data-region="kathmandu" title="Fast Travel: Kathmandu (1)">1 · KTM</button>
+          <button class="ft-btn" data-region="sindhuli" title="Fast Travel: Sindhuli Curves (2)">2 · SINDHULI</button>
+          <button class="ft-btn" data-region="muglin" title="Fast Travel: Muglin Off-Road (3)">3 · MUGLIN</button>
+        </div>
+        <div id="skill-chain" class="hidden">
+          <div id="skill-label">SINDHULI DRIFT!</div>
+          <div class="skill-math">
+            <span id="skill-points">0</span>
+            <span class="skill-x">×</span>
+            <span id="skill-mult">1.0</span>
+          </div>
+          <div class="skill-bar-track"><div id="skill-bar-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-tools">
+          <button id="btn-garage-hud" class="hud-btn" title="Switch Vehicle (V)">🚘 GARAGE</button>
+          <button id="btn-cam" class="hud-btn" title="Switch Camera (C)">🎥 CHASE</button>
+          <button id="btn-time" class="hud-btn" title="Time of Day (T)">🌅 SUNSET</button>
+          <button id="btn-mute" class="hud-btn" title="Toggle Audio (M)">🔊</button>
+        </div>
+        <div class="status-pills-row">
+          <div class="lht-pill">🇳🇵 DRIVE LEFT</div>
+          <div id="surface-pill" class="surface-pill">🛣️ ASPHALT</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Bottom-Left Forza Open-World Mini-Map -->
+    <div id="minimap-wrap" class="hidden">
+      <canvas id="minimapCanvas" width="196" height="196"></canvas>
+      <div class="minimap-label">KATHMANDU VALLEY GPS</div>
+    </div>
+
+    <!-- Bottom-Right Forza Circular Tachometer -->
+    <div id="tachometer" class="hidden">
+      <svg viewBox="0 0 180 180" class="tach-svg">
+        <circle cx="90" cy="90" r="74" class="tach-track" />
+        <circle id="tach-arc" cx="90" cy="90" r="74" class="tach-fill" />
+        <circle cx="90" cy="90" r="58" class="nitro-track" />
+        <circle id="nitro-arc" cx="90" cy="90" r="58" class="nitro-fill" />
+      </svg>
+      <div class="tach-center">
+        <div id="hud-gear" class="gear-badge">1</div>
+        <div id="hud-speed" class="speed-num">0</div>
+        <div id="hud-maxspeed" class="speed-unit">KM/H</div>
+      </div>
+      <div class="tach-hints">
+        <span><kbd>W</kbd><kbd>S</kbd> Gas/Rev</span>
+        <span><kbd>SPACE</kbd> Drift</span>
+        <span><kbd>SHIFT</kbd> Turbo</span>
+      </div>
+    </div>
+
+    <!-- Floating Quips -->
+    <div id="quip-layer"></div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="mobile-controls" class="hidden">
+      <div class="touch-group-left">
+        <button id="btn-left" class="t-btn" aria-label="Steer Left">◀</button>
+        <button id="btn-right" class="t-btn" aria-label="Steer Right">▶</button>
+      </div>
+      <div class="touch-group-right">
+        <button id="btn-brake" class="t-btn" aria-label="Brake or Reverse">REV</button>
+        <button id="btn-gas" class="t-btn gas-btn" aria-label="Gas">GAS</button>
+        <button id="btn-drift" class="t-btn drift-btn" aria-label="Drift">DRIFT</button>
+        <button id="btn-nitro" class="t-btn nitro-btn" aria-label="Nitro">🔥</button>
+      </div>
+    </div>
+
+    <!-- Open-World 6-Vehicle Garage Overlay -->
+    <section id="start-screen" class="overlay">
+      <div class="garage-panel">
+        <div class="prayer-strip" aria-hidden="true">
+          <span class="pf b"></span><span class="pf w"></span><span class="pf r"></span><span class="pf g"></span><span class="pf y"></span>
+          <span class="pf b"></span><span class="pf w"></span><span class="pf r"></span><span class="pf g"></span><span class="pf y"></span>
+        </div>
+
+        <div class="brand-row">
+          <span class="festival-tag">🇳🇵 OPEN-WORLD NEPAL · LEFT-HAND DRIVE</span>
+          <div class="time-pills">
+            <button class="time-opt active" data-time="sunset">🌅 Sunset</button>
+            <button class="time-opt" data-time="night">🌃 Night</button>
+            <button class="time-opt" data-time="dawn">🏔️ Dawn</button>
+          </div>
+        </div>
+
+        <h1 class="hero-title">NEPAL <span>HORIZON</span></h1>
+        <p class="hero-sub">Kathmandu Ring Road · Sindhuli Hairpins · Muglin Cliffside &amp; Trishuli River</p>
+
+        <div class="car-grid eleven-grid">
+          <button class="car-card active" data-vehicle="duke390">
+            <div class="car-badge bike">BIKE · 167 KM/H</div>
+            <div class="car-name">KTM Duke 390</div>
+            <div class="car-meta">373cc Streetfighter</div>
+          </button>
+
+          <button class="car-card" data-vehicle="pulsar220">
+            <div class="car-badge bike">BIKE · 134 KM/H</div>
+            <div class="car-name">Pulsar 220F</div>
+            <div class="car-meta">Nepal Highway Legend</div>
+          </button>
+
+          <button class="car-card" data-vehicle="mt15">
+            <div class="car-badge bike">BIKE · 130 KM/H</div>
+            <div class="car-name">Yamaha MT-15</div>
+            <div class="car-meta">155cc VVA Hyper Naked</div>
+          </button>
+
+          <button class="car-card" data-vehicle="fz">
+            <div class="car-badge bike">BIKE · 115 KM/H</div>
+            <div class="car-name">Yamaha FZ-S V3</div>
+            <div class="car-meta">Muscular Street Commuter</div>
+          </button>
+
+          <button class="car-card" data-vehicle="bullet">
+            <div class="car-badge bike">BIKE · 110 KM/H</div>
+            <div class="car-name">Bullet 350</div>
+            <div class="car-meta">Royal Enfield Thumper</div>
+          </button>
+
+          <button class="car-card" data-vehicle="tesla_plaid">
+            <div class="car-badge ev">EV · 250 KM/H</div>
+            <div class="car-name">Tesla Model S</div>
+            <div class="car-meta">Plaid · Instant Torque</div>
+          </button>
+
+          <button class="car-card" data-vehicle="cybertruck">
+            <div class="car-badge ev">EV · 180 KM/H</div>
+            <div class="car-name">Cybertruck</div>
+            <div class="car-meta">Armored AWD Off-Road</div>
+          </button>
+
+          <button class="car-card" data-vehicle="scorpio">
+            <div class="car-badge">4x4 · 165 KM/H</div>
+            <div class="car-name">Scorpio S11</div>
+            <div class="car-meta">Sindhuli Highway SUV</div>
+          </button>
+
+          <button class="car-card" data-vehicle="micro">
+            <div class="car-badge">VAN · 130 KM/H</div>
+            <div class="car-name">Hiace Micro</div>
+            <div class="car-meta">Kathmandu Ring Road</div>
+          </button>
+
+          <button class="car-card" data-vehicle="tata">
+            <div class="car-badge truck">6x2 · 80 KM/H</div>
+            <div class="car-name">Tata 1613</div>
+            <div class="car-meta">Nepali Cargo Truck</div>
+          </button>
+
+          <button class="car-card" data-vehicle="tipper">
+            <div class="car-badge truck">6x4 · 75 KM/H</div>
+            <div class="car-name">Muglin Tipper</div>
+            <div class="car-meta">Heavy Gravel Hauler</div>
+          </button>
+        </div>
+
+        <div class="spawn-row">
+          <span class="spawn-label">START REGION:</span>
+          <button class="spawn-opt active" data-region="kathmandu">🏙️ Kathmandu</button>
+          <button class="spawn-opt" data-region="sindhuli">🏔️ Sindhuli Curves</button>
+          <button class="spawn-opt" data-region="muglin">🪨 Muglin Cliff &amp; River</button>
+        </div>
+
+        <div class="start-footer">
+          <button id="btn-start" class="launch-btn">ENTER OPEN WORLD (CHALAM!)</button>
+          <div class="key-legend">
+            <span><kbd>W</kbd>/<kbd>↑</kbd> Gas</span>
+            <span><kbd>S</kbd>/<kbd>↓</kbd> Brake/Rev</span>
+            <span><kbd>A</kbd><kbd>D</kbd> Steer</span>
+            <span><kbd>SPACE</kbd> Drift</span>
+            <span><kbd>SHIFT</kbd> Boost</span>
+            <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Fast Travel</span>
+            <span><kbd>V</kbd> Garage</span>
+          </div>
+          <div class="record-bar">
+            <span>🏆 Horizon Score: <strong id="start-best">0</strong></span>
+            <span>💰 Bank: <strong id="start-bank">Rs. 0</strong></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="three.min.js"></script>
+  <script src="GLTFLoader.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

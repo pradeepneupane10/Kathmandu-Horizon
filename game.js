@@ -1,0 +1,2070 @@
+(() => {
+  // === DOM References ===
+  const mount = document.getElementById('canvas-mount');
+  const nitroVignette = document.getElementById('nitro-vignette');
+  const fallBanner = document.getElementById('fall-banner');
+  const hud = document.getElementById('hud');
+  const tachometer = document.getElementById('tachometer');
+  const minimapWrap = document.getElementById('minimap-wrap');
+  const minimapCanvas = document.getElementById('minimapCanvas');
+  const mmCtx = minimapCanvas.getContext('2d');
+  const mobileControls = document.getElementById('mobile-controls');
+  const quipLayer = document.getElementById('quip-layer');
+
+  const hudScore = document.getElementById('hud-score');
+  const hudRupees = document.getElementById('hud-rupees');
+  const hudDist = document.getElementById('hud-dist');
+  const zonePill = document.getElementById('zone-pill');
+  const surfacePill = document.getElementById('surface-pill');
+  const questTitleEl = document.getElementById('quest-title');
+  const questDescEl = document.getElementById('quest-desc');
+  const questRewardEl = document.getElementById('quest-reward');
+  const questBarFill = document.getElementById('quest-bar-fill');
+  const skillChainEl = document.getElementById('skill-chain');
+  const skillLabelEl = document.getElementById('skill-label');
+  const skillPointsEl = document.getElementById('skill-points');
+  const skillMultEl = document.getElementById('skill-mult');
+  const skillBarFill = document.getElementById('skill-bar-fill');
+
+  const hudGear = document.getElementById('hud-gear');
+  const hudSpeed = document.getElementById('hud-speed');
+  const hudMaxSpeed = document.getElementById('hud-maxspeed');
+  const tachArc = document.getElementById('tach-arc');
+  const nitroArc = document.getElementById('nitro-arc');
+
+  const startScreen = document.getElementById('start-screen');
+  const startBest = document.getElementById('start-best');
+  const startBank = document.getElementById('start-bank');
+
+  const btnStart = document.getElementById('btn-start');
+  const btnGarageHud = document.getElementById('btn-garage-hud');
+  const btnCam = document.getElementById('btn-cam');
+  const btnTime = document.getElementById('btn-time');
+  const btnMute = document.getElementById('btn-mute');
+
+  const KEY_BEST = 'nepal_horizon_best_v3';
+  const KEY_BANK = 'nepal_horizon_bank_v3';
+  let bestScore = parseInt(localStorage.getItem(KEY_BEST) || '0', 10);
+  let totalBank = parseInt(localStorage.getItem(KEY_BANK) || '0', 10);
+
+  function refreshRecords() {
+    startBest.textContent = bestScore.toLocaleString();
+    startBank.textContent = `Rs. ${totalBank.toLocaleString()}`;
+  }
+  refreshRecords();
+
+  // === Realistic Per-Vehicle Physics & True Real-Life Top Speed Limits ===
+  const CAR_SPECS = {
+    duke390: {
+      name: 'KTM Duke 390',
+      glb: 'assets/bike_duke390.glb',
+      mass: 245,
+      engineForce: 3200,
+      brakeForce: 4600,
+      dragArea: 0.42,
+      maxSpeedKmh: 167, // Real-life Duke 390 top speed
+      steerRate: 2.85,
+      grip: 13.5,
+      driftGrip: 6.0,
+      offroadGrip: 0.78,
+      rollFactor: 0.42,
+      pitchFactor: 0.05,
+      wheelRadius: 0.34,
+      radius: 0.95,
+      camDist: 5.4,
+      camHeight: 2.35,
+      hoodPos: [0, 1.48, -0.35],
+      audioType: 'bike',
+      isEV: false,
+      isBike: true,
+    },
+    pulsar220: {
+      name: 'Bajaj Pulsar 220F',
+      glb: 'assets/bike_pulsar220.glb',
+      mass: 235,
+      engineForce: 2450,
+      brakeForce: 3900,
+      dragArea: 0.44,
+      maxSpeedKmh: 134, // Real-life Pulsar 220F top speed
+      steerRate: 2.7,
+      grip: 12.8,
+      driftGrip: 5.8,
+      offroadGrip: 0.76,
+      rollFactor: 0.38,
+      pitchFactor: 0.048,
+      wheelRadius: 0.34,
+      radius: 0.95,
+      camDist: 5.4,
+      camHeight: 2.35,
+      hoodPos: [0, 1.48, -0.35],
+      audioType: 'bike',
+      isEV: false,
+      isBike: true,
+    },
+    mt15: {
+      name: 'Yamaha MT-15',
+      glb: 'assets/bike_mt15.glb',
+      mass: 215,
+      engineForce: 2300,
+      brakeForce: 3800,
+      dragArea: 0.42,
+      maxSpeedKmh: 130, // Real-life MT-15 top speed
+      steerRate: 2.95,
+      grip: 13.2,
+      driftGrip: 6.0,
+      offroadGrip: 0.78,
+      rollFactor: 0.40,
+      pitchFactor: 0.048,
+      wheelRadius: 0.34,
+      radius: 0.92,
+      camDist: 5.4,
+      camHeight: 2.35,
+      hoodPos: [0, 1.48, -0.35],
+      audioType: 'bike',
+      isEV: false,
+      isBike: true,
+    },
+    fz: {
+      name: 'Yamaha FZ-S V3',
+      glb: 'assets/bike_fz.glb',
+      mass: 210,
+      engineForce: 1900,
+      brakeForce: 3500,
+      dragArea: 0.45,
+      maxSpeedKmh: 115, // Real-life FZ-S V3 top speed
+      steerRate: 2.8,
+      grip: 12.6,
+      driftGrip: 5.8,
+      offroadGrip: 0.80,
+      rollFactor: 0.36,
+      pitchFactor: 0.045,
+      wheelRadius: 0.34,
+      radius: 0.92,
+      camDist: 5.4,
+      camHeight: 2.35,
+      hoodPos: [0, 1.48, -0.35],
+      audioType: 'bike',
+      isEV: false,
+      isBike: true,
+    },
+    bullet: {
+      name: 'Royal Enfield Bullet 350',
+      glb: 'assets/bike_bullet.glb',
+      mass: 270,
+      engineForce: 2250,
+      brakeForce: 3600,
+      dragArea: 0.52,
+      maxSpeedKmh: 110, // Real-life Bullet 350 top speed
+      steerRate: 2.35,
+      grip: 12.0,
+      driftGrip: 5.5,
+      offroadGrip: 0.85,
+      rollFactor: 0.32,
+      pitchFactor: 0.042,
+      wheelRadius: 0.34,
+      radius: 0.98,
+      camDist: 5.6,
+      camHeight: 2.4,
+      hoodPos: [0, 1.5, -0.32],
+      audioType: 'bullet',
+      isEV: false,
+      isBike: true,
+    },
+    tesla_plaid: {
+      name: 'Tesla Model S Plaid',
+      glb: 'assets/tesla_plaid.glb',
+      mass: 2160,
+      engineForce: 29500,
+      brakeForce: 36000,
+      dragArea: 0.56,
+      maxSpeedKmh: 250,
+      steerRate: 2.45,
+      grip: 12.2,
+      driftGrip: 4.0,
+      offroadGrip: 0.72,
+      rollFactor: 0.055,
+      pitchFactor: 0.032,
+      wheelRadius: 0.4,
+      radius: 1.65,
+      camDist: 7.4,
+      camHeight: 3.1,
+      hoodPos: [0, 1.38, -0.9],
+      audioType: 'ev',
+      isEV: true,
+      isBike: false,
+    },
+    cybertruck: {
+      name: 'Tesla Cybertruck',
+      glb: 'assets/tesla_cybertruck.glb',
+      mass: 3100,
+      engineForce: 32000,
+      brakeForce: 40000,
+      dragArea: 0.92,
+      maxSpeedKmh: 180, // Real-life Cybertruck AWD top speed
+      steerRate: 2.15,
+      grip: 11.0,
+      driftGrip: 4.2,
+      offroadGrip: 0.94,
+      rollFactor: 0.065,
+      pitchFactor: 0.035,
+      wheelRadius: 0.52,
+      radius: 1.95,
+      camDist: 8.6,
+      camHeight: 3.55,
+      hoodPos: [0, 1.78, -1.1],
+      audioType: 'ev',
+      isEV: true,
+      isBike: false,
+    },
+    scorpio: {
+      name: 'Scorpio S11 4x4',
+      glb: 'assets/scorpio_suv.glb',
+      mass: 2150,
+      engineForce: 17500,
+      brakeForce: 28000,
+      dragArea: 1.04,
+      maxSpeedKmh: 165,
+      steerRate: 2.25,
+      grip: 10.4,
+      driftGrip: 3.8,
+      offroadGrip: 0.9,
+      rollFactor: 0.08,
+      pitchFactor: 0.04,
+      wheelRadius: 0.48,
+      radius: 1.65,
+      camDist: 8.0,
+      camHeight: 3.35,
+      hoodPos: [0, 1.72, -0.75],
+      audioType: 'scorpio',
+      isEV: false,
+      isBike: false,
+    },
+    micro: {
+      name: 'Hiace Micro GT',
+      glb: 'assets/hiace_micro.glb',
+      mass: 1900,
+      engineForce: 13800,
+      brakeForce: 24000,
+      dragArea: 1.08,
+      maxSpeedKmh: 130,
+      steerRate: 2.35,
+      grip: 10.0,
+      driftGrip: 3.5,
+      offroadGrip: 0.72,
+      rollFactor: 0.09,
+      pitchFactor: 0.042,
+      wheelRadius: 0.42,
+      radius: 1.65,
+      camDist: 8.2,
+      camHeight: 3.5,
+      hoodPos: [0, 1.85, -1.2],
+      audioType: 'micro',
+      isEV: false,
+      isBike: false,
+    },
+    tata: {
+      name: 'Tata 1613 Cargo',
+      glb: 'assets/tata_truck.glb',
+      mass: 7200,
+      engineForce: 39000,
+      brakeForce: 64000,
+      dragArea: 3.8,
+      maxSpeedKmh: 80, // Real-life loaded Tata 1613 highway speed
+      steerRate: 1.55,
+      grip: 7.6,
+      driftGrip: 3.2,
+      offroadGrip: 0.8,
+      rollFactor: 0.085,
+      pitchFactor: 0.038,
+      wheelRadius: 0.56,
+      radius: 2.35,
+      camDist: 11.2,
+      camHeight: 4.8,
+      hoodPos: [0, 2.38, -2.0],
+      audioType: 'truck',
+      isEV: false,
+      isBike: false,
+    },
+    tipper: {
+      name: 'Muglin Tipper',
+      glb: 'assets/tipper_truck.glb',
+      mass: 7800,
+      engineForce: 43000,
+      brakeForce: 68000,
+      dragArea: 4.0,
+      maxSpeedKmh: 75, // Real-life loaded Tipper speed
+      steerRate: 1.5,
+      grip: 7.9,
+      driftGrip: 3.5,
+      offroadGrip: 0.88,
+      rollFactor: 0.08,
+      pitchFactor: 0.036,
+      wheelRadius: 0.58,
+      radius: 2.35,
+      camDist: 11.0,
+      camHeight: 4.8,
+      hoodPos: [0, 2.48, -2.2],
+      audioType: 'truck',
+      isEV: false,
+      isBike: false,
+    },
+  };
+
+  const GEAR_RATIOS = [0.0, 0.2, 0.37, 0.54, 0.72, 0.88, 1.15];
+  const CAM_MODES = ['CHASE', 'FAR', 'COCKPIT'];
+
+  const TIME_PRESETS = {
+    sunset: {
+      label: '🌅 SUNSET',
+      sky: 0x2d1a3b,
+      fog: 0x5c344a,
+      sunColor: 0xffa05c,
+      sunInt: 2.2,
+      ambColor: 0xb08090,
+      ambInt: 1.25,
+    },
+    night: {
+      label: '🌃 NIGHT',
+      sky: 0x060b1c,
+      fog: 0x0d1730,
+      sunColor: 0x709aff,
+      sunInt: 0.85,
+      ambColor: 0x334675,
+      ambInt: 1.0,
+    },
+    dawn: {
+      label: '🏔️ DAWN',
+      sky: 0x4b82b8,
+      fog: 0x8eb8d9,
+      sunColor: 0xffe8c2,
+      sunInt: 2.1,
+      ambColor: 0xb2cee6,
+      ambInt: 1.35,
+    },
+  };
+
+  // === Three.js Renderer (Tuned for Silky 60fps) ===
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(63, window.innerWidth / window.innerHeight, 0.3, 1600);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  mount.appendChild(renderer.domElement);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  const ambLight = new THREE.HemisphereLight(0xffd2b8, 0x2b3328, 1.25);
+  scene.add(ambLight);
+
+  const sunLight = new THREE.DirectionalLight(0xffa05c, 2.2);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 320;
+  sunLight.shadow.bias = -0.0005;
+  const sd = 70;
+  sunLight.shadow.camera.left = -sd;
+  sunLight.shadow.camera.right = sd;
+  sunLight.shadow.camera.top = sd;
+  sunLight.shadow.camera.bottom = -sd;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // =========================================================================
+  // === STRICTLY NON-INTERSECTING KATHMANDU VALLEY + SINDHULI & MUGLIN LOOP
+  // === (Zero road folding/pinching! Smooth wide curves + River Views!)
+  // =========================================================================
+  const controlPts = [
+    // KATHMANDU RING ROAD (Counter-Clockwise: Koteshwor -> Airport -> Bouddha -> Maharajgunj -> Balaju -> Swayambhu -> Kalanki)
+    new THREE.Vector3(230, 0.5, 220),    // Koteshwor Chowk (SE)
+    new THREE.Vector3(295, 1.0, 55),     // Tinkune / Tribhuvan Intl Airport (E)
+    new THREE.Vector3(260, 1.5, -155),   // Chabahil / Bouddha Stupa (NE)
+    new THREE.Vector3(65, 2.0, -285),    // Maharajgunj Chowk (N)
+    new THREE.Vector3(-175, 2.0, -200),  // Balaju / Samakhusi (NW)
+    new THREE.Vector3(-305, 2.5, -15),   // Swayambhu Chowk (W)
+    new THREE.Vector3(-270, 2.0, 175),   // Kalanki Chowk (SW)
+
+    // PRITHVI HIGHWAY — MUGLIN CLIFFSIDE & TRISHULI RIVER (West/South-West)
+    new THREE.Vector3(-360, 5.5, 330),   // Thankot Pass
+    new THREE.Vector3(-215, 6.5, 465),   // Muglin Cliffside (Trishuli River left)
+    new THREE.Vector3(-10, 5.5, 425),    // Trishuli Gorge Viewpoint
+    new THREE.Vector3(165, 2.5, 375),    // Satdobato / Lalitpur (S)
+
+    // BP HIGHWAY — SINDHULI SMOOTH MOUNTAIN CURVES + SUNKOSHI/ROSHI RIVER VIEW (Outer East, ZERO self-intersection!)
+    new THREE.Vector3(365, 8.5, 425),    // Suryabinayak Climb
+    new THREE.Vector3(535, 16.0, 360),   // Sindhuli River Valley Curve 1
+    new THREE.Vector3(610, 22.0, 210),   // Sindhuli Summit Sweep (River Gorge view!)
+    new THREE.Vector3(495, 13.0, 145),   // Smooth Descent to Jadibuti
+    new THREE.Vector3(365, 5.0, 225),    // Jadibuti -> Koteshwor Merge
+  ];
+
+  const roadCurve = new THREE.CatmullRomCurve3(controlPts, true, 'catmullrom', 0.45);
+  const ROAD_SAMPLES = 640;
+  const ROAD_HALF_W = 7.4;
+  const SHOULDER_HALF_W = 11.8;
+  const RIVER_LEVEL_Y = -10.5;
+
+  // Real Kathmandu Valley Chowks & Highway Landmarks (mapped to exact u along spline!)
+  const CHOWKS = [
+    { id: 'koteshwor',   u: 0.00, en: 'KOTESHWOR CHOWK',      np: 'कोटेश्वर चोक',      short: 'KTM',   region: 'kathmandu' },
+    { id: 'airport',     u: 0.06, en: 'TRIBHUVAN AIRPORT',    np: 'त्रिभुवन विमानस्थल', short: 'TIA',   region: 'kathmandu' },
+    { id: 'chabahil',    u: 0.13, en: 'CHABAHIL · BOUDDHA',   np: 'चाबहिल · बौद्ध',     short: 'BDU',   region: 'kathmandu' },
+    { id: 'maharajgunj', u: 0.21, en: 'MAHARAJGUNJ CHOWK',    np: 'महाराजगञ्ज चोक',     short: 'MHJ',   region: 'kathmandu' },
+    { id: 'balaju',      u: 0.29, en: 'BALAJU · SAMAKHUSI',   np: 'बालाजु · सामाखुसी',   short: 'BLJ',   region: 'kathmandu' },
+    { id: 'swayambhu',   u: 0.36, en: 'SWAYAMBHU CHOWK',      np: 'स्वयम्भू चोक',       short: 'SWY',   region: 'kathmandu' },
+    { id: 'kalanki',     u: 0.43, en: 'KALANKI CHOWK',        np: 'कलंकी चोक',          short: 'KLK',   region: 'kathmandu' },
+    { id: 'muglin',      u: 0.56, en: 'MUGLIN · TRISHULI',    np: 'मुग्लिन · त्रिशूली',  short: 'MGL',   region: 'muglin' },
+    { id: 'satdobato',   u: 0.69, en: 'SATDOBATO · LALITPUR', np: 'सातदोबाटो · ललितपुर', short: 'STB',   region: 'kathmandu' },
+    { id: 'sindhuli',    u: 0.84, en: 'SINDHULI BP HIGHWAY',  np: 'सिन्धुली राजमार्ग',   short: 'SND',   region: 'sindhuli' },
+  ];
+
+  const roadFrames = [];
+  const upVec = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < ROAD_SAMPLES; i++) {
+    const u = i / ROAD_SAMPLES;
+    const pos = roadCurve.getPointAt(u);
+    const tangent = roadCurve.getTangentAt(u).normalize();
+    const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
+    const region = u >= 0.46 && u < 0.67 ? 'muglin' : u >= 0.74 ? 'sindhuli' : 'kathmandu';
+    roadFrames.push({ u, pos, tangent, right, region });
+  }
+
+  // Compute nearest Chowk for any spline u
+  function getNearestChowk(u) {
+    let best = CHOWKS[0];
+    let bestD = 999;
+    for (const c of CHOWKS) {
+      let d = Math.abs(u - c.u);
+      if (d > 0.5) d = 1 - d;
+      if (d < bestD) {
+        bestD = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  // === Real 3D Overhead Nepal Highway Chowk Gantry Signboards ===
+  function buildChowkGantries() {
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
+    for (const c of CHOWKS) {
+      const idx = Math.floor(c.u * ROAD_SAMPLES) % ROAD_SAMPLES;
+      const f = roadFrames[idx];
+      c.worldPos = f.pos.clone();
+      const angleY = Math.atan2(f.tangent.x, f.tangent.z);
+
+      const g = new THREE.Group();
+      g.position.copy(f.pos);
+      g.rotation.y = angleY;
+
+      // Twin gantry steel pillars on road shoulders
+      [-1, 1].forEach((side) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 8.8, 8), poleMat);
+        pillar.position.set(side * (ROAD_HALF_W + 1.4), 4.4, 0);
+        g.add(pillar);
+      });
+      const beam = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF_W + 1.6) * 2, 0.35, 0.35), poleMat);
+      beam.position.set(0, 8.6, 0);
+      g.add(beam);
+
+      // Authentic Nepal Green Highway Signboard with English + Devanagari place name
+      const sc = document.createElement('canvas');
+      sc.width = 768;
+      sc.height = 192;
+      const sg = sc.getContext('2d');
+      sg.fillStyle = c.region === 'sindhuli' ? '#0f4c81' : '#0a5c36';
+      sg.fillRect(0, 0, 768, 192);
+      sg.strokeStyle = '#ffffff';
+      sg.lineWidth = 10;
+      sg.strokeRect(10, 10, 748, 172);
+      sg.fillStyle = '#fde047';
+      sg.font = 'bold 42px "Segoe UI", sans-serif';
+      sg.textAlign = 'center';
+      sg.fillText(`🇳🇵 ${c.en}`, 384, 78);
+      sg.fillStyle = '#ffffff';
+      sg.font = 'bold 40px "Segoe UI", sans-serif';
+      sg.fillText(c.np, 384, 146);
+
+      const signTex = new THREE.CanvasTexture(sc);
+      const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+      // Back-to-back boards so English + Nepali text is NEVER mirrored from either direction!
+      const boardF = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 2.7), signMat);
+      boardF.position.set(0, 7.6, 0.08);
+      const boardB = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 2.7), signMat);
+      boardB.position.set(0, 7.6, -0.08);
+      boardB.rotation.y = Math.PI;
+      g.add(boardF, boardB);
+
+      scene.add(g);
+    }
+  }
+  buildChowkGantries();
+
+  // === Open-World Quest System & 3D Glowing Checkpoint Beacon ===
+  const QUESTS = [
+    {
+      type: 'goto',
+      targetChowk: 'kalanki',
+      title: 'Koteshwor → Kalanki Express',
+      desc: 'Drive to Kalanki Chowk beacon',
+      reward: 2500,
+    },
+    {
+      type: 'speed',
+      targetChowk: 'airport',
+      title: 'Tribhuvan Airport Speed Trap',
+      desc: 'Pass Airport at 75%+ top speed',
+      reward: 2000,
+    },
+    {
+      type: 'drift',
+      targetRegion: 'sindhuli',
+      goal: 600,
+      title: 'Sindhuli BP Highway Drift',
+      desc: 'Score 600 Drift points on Sindhuli curves',
+      reward: 3000,
+    },
+    {
+      type: 'goto',
+      targetChowk: 'muglin',
+      title: 'Muglin–Trishuli Cliff Run',
+      desc: 'Reach Muglin Cliffside checkpoint',
+      reward: 3500,
+    },
+    {
+      type: 'goto',
+      targetChowk: 'swayambhu',
+      title: 'Swayambhu Heritage Drive',
+      desc: 'Cruise to Swayambhu Chowk beacon',
+      reward: 2500,
+    },
+  ];
+  let activeQuestIdx = 0;
+  let questProgress = 0;
+
+  // 3D Glowing Waypoint Beacon on the road for the active quest!
+  const beaconGroup = new THREE.Group();
+  const beaconPillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 2.6, 42, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xf5b700, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
+  );
+  beaconPillar.position.y = 21;
+  const beaconRing = new THREE.Mesh(
+    new THREE.TorusGeometry(4.2, 0.28, 10, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfde047 })
+  );
+  beaconRing.rotation.x = Math.PI / 2;
+  beaconRing.position.y = 0.4;
+  beaconGroup.add(beaconPillar, beaconRing);
+  scene.add(beaconGroup);
+
+  function getChowkById(id) {
+    return CHOWKS.find((c) => c.id === id) || CHOWKS[0];
+  }
+
+  function syncQuestBeacon() {
+    const q = QUESTS[activeQuestIdx % QUESTS.length];
+    questProgress = 0;
+    questTitleEl.textContent = q.title;
+    questRewardEl.textContent = `+Rs. ${q.reward.toLocaleString()}`;
+    questBarFill.style.width = '0%';
+    if (q.targetChowk) {
+      const c = getChowkById(q.targetChowk);
+      beaconGroup.visible = true;
+      beaconGroup.position.copy(c.worldPos);
+    } else if (q.targetRegion === 'sindhuli') {
+      const c = getChowkById('sindhuli');
+      beaconGroup.visible = true;
+      beaconGroup.position.copy(c.worldPos);
+    }
+  }
+  syncQuestBeacon();
+
+  function completeCurrentQuest() {
+    const q = QUESTS[activeQuestIdx % QUESTS.length];
+    rupees += q.reward;
+    score += q.reward;
+    totalBank += q.reward;
+    if (Math.floor(score) > bestScore) {
+      bestScore = Math.floor(score);
+      localStorage.setItem(KEY_BEST, String(bestScore));
+    }
+    localStorage.setItem(KEY_BANK, String(totalBank));
+    refreshRecords();
+    window.horizonAudio.playBankSkill();
+    showQuip(`🏆 QUEST COMPLETE! +Rs. ${q.reward.toLocaleString()}`, '#fde047');
+    activeQuestIdx = (activeQuestIdx + 1) % QUESTS.length;
+    syncQuestBeacon();
+  }
+
+  let mmMinX = Infinity, mmMaxX = -Infinity, mmMinZ = Infinity, mmMaxZ = -Infinity;
+  for (const f of roadFrames) {
+    if (f.pos.x < mmMinX) mmMinX = f.pos.x;
+    if (f.pos.x > mmMaxX) mmMaxX = f.pos.x;
+    if (f.pos.z < mmMinZ) mmMinZ = f.pos.z;
+    if (f.pos.z > mmMaxZ) mmMaxZ = f.pos.z;
+  }
+
+  // === Procedural High-Clarity Textures ===
+  function makeAsphaltTex() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#262932';
+    g.fillRect(0, 0, 512, 512);
+    g.fillStyle = 'rgba(12,13,18,0.28)';
+    [96, 164, 348, 416].forEach((x) => g.fillRect(x, 0, 26, 512));
+    for (let i = 0; i < 3200; i++) {
+      const v = 30 + Math.floor(Math.random() * 24);
+      g.fillStyle = `rgb(${v},${v},${v + 3})`;
+      g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    }
+    const gL = g.createLinearGradient(0, 0, 56, 0);
+    gL.addColorStop(0, 'rgba(138, 102, 66, 0.45)');
+    gL.addColorStop(1, 'rgba(138, 102, 66, 0)');
+    g.fillStyle = gL;
+    g.fillRect(0, 0, 56, 512);
+    const gR = g.createLinearGradient(512, 0, 456, 0);
+    gR.addColorStop(0, 'rgba(138, 102, 66, 0.45)');
+    gR.addColorStop(1, 'rgba(138, 102, 66, 0)');
+    g.fillStyle = gR;
+    g.fillRect(456, 0, 56, 512);
+    g.fillStyle = 'rgba(248,250,252,0.78)';
+    g.fillRect(14, 0, 7, 512);
+    g.fillRect(491, 0, 7, 512);
+    g.fillStyle = '#facc15';
+    for (let y = 0; y < 512; y += 128) g.fillRect(251, y + 18, 10, 74);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  function makeDirtTex() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#5e4936';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 3000; i++) {
+      const r = 78 + Math.floor(Math.random() * 44);
+      const gr = 58 + Math.floor(Math.random() * 34);
+      const b = 38 + Math.floor(Math.random() * 24);
+      g.fillStyle = `rgb(${r},${gr},${b})`;
+      g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function makeRiverTex() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = '#157a8c';
+    g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 240; i++) {
+      g.fillStyle = i % 3 === 0 ? 'rgba(186, 240, 255, 0.25)' : 'rgba(12, 85, 102, 0.35)';
+      g.fillRect(Math.random() * 512, Math.random() * 512, 6 + Math.random() * 14, 28 + Math.random() * 65);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(16, 16);
+    return tex;
+  }
+
+  // === Build Curving Road, Flat Shoulder, AND Solid Hillside Embankments (NO Floating Roads!) ===
+  function buildBand(leftOffsetFn, leftYFn, rightOffsetFn, rightYFn, material, vScale) {
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    let distAcc = 0;
+
+    for (let i = 0; i <= ROAD_SAMPLES; i++) {
+      const f = roadFrames[i % ROAD_SAMPLES];
+      if (i > 0) distAcc += f.pos.distanceTo(roadFrames[(i - 1) % ROAD_SAMPLES].pos);
+
+      const lo = leftOffsetFn(f);
+      const ro = rightOffsetFn(f);
+      const lp = f.pos.clone().addScaledVector(f.right, lo);
+      const rp = f.pos.clone().addScaledVector(f.right, ro);
+      positions.push(lp.x, leftYFn(f), lp.z);
+      positions.push(rp.x, rightYFn(f), rp.z);
+      uvs.push(0, distAcc * vScale, 1, distAcc * vScale);
+
+      if (i < ROAD_SAMPLES) {
+        const b = i * 2;
+        indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  // 1. Main Asphalt Road
+  buildBand(
+    () => -ROAD_HALF_W, (f) => f.pos.y + 0.05,
+    () => ROAD_HALF_W, (f) => f.pos.y + 0.05,
+    new THREE.MeshStandardMaterial({ map: makeAsphaltTex(), roughness: 0.78, metalness: 0.08 }),
+    0.06
+  );
+
+  // 2. Flat Gravel/Dirt Shoulder
+  buildBand(
+    () => -SHOULDER_HALF_W, (f) => f.pos.y - 0.04,
+    () => SHOULDER_HALF_W, (f) => f.pos.y - 0.04,
+    new THREE.MeshStandardMaterial({ map: makeDirtTex(), roughness: 0.96 }),
+    0.08
+  );
+
+  // 3. Solid Left Embankment Skirt (Flat ground in Kathmandu, Gorge Drop in Sindhuli/Muglin!)
+  buildBand(
+    () => -56, (f) => (f.region === 'kathmandu' ? f.pos.y - 0.15 : -14.5),
+    () => -SHOULDER_HALF_W, (f) => f.pos.y - 0.05,
+    new THREE.MeshStandardMaterial({ color: 0x35472d, roughness: 0.95, flatShading: true }),
+    0.04
+  );
+
+  // 4. Solid Right Embankment / Muglin Rocky Cliff Wall (Flat ground in Kathmandu, Cliff in Muglin!)
+  buildBand(
+    () => SHOULDER_HALF_W, (f) => f.pos.y - 0.05,
+    (f) => (f.region === 'muglin' ? 44 : 56),
+    (f) => (f.region === 'muglin' ? f.pos.y + 32 : f.region === 'kathmandu' ? f.pos.y - 0.15 : -14.5),
+    new THREE.MeshStandardMaterial({ color: 0x564a3e, roughness: 0.94, flatShading: true }),
+    0.04
+  );
+
+  // Solid Kathmandu Valley Floor (Never water under city sidewalks!)
+  const valleyGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(2800, 2800),
+    new THREE.MeshStandardMaterial({ color: 0x2c3626, roughness: 0.96 })
+  );
+  valleyGround.rotation.x = -Math.PI / 2;
+  valleyGround.position.set(140, -13.5, 120);
+  scene.add(valleyGround);
+
+  // Flowing Animated Rivers ONLY in Muglin (Trishuli) & Sindhuli (Sunkoshi/Roshi) Gorges!
+  const riverTex = makeRiverTex();
+  const riverMat = new THREE.MeshStandardMaterial({ map: riverTex, roughness: 0.2, metalness: 0.32 });
+
+  const trishuliRiver = new THREE.Mesh(new THREE.PlaneGeometry(760, 480), riverMat);
+  trishuliRiver.rotation.x = -Math.PI / 2;
+  trishuliRiver.position.set(-210, RIVER_LEVEL_Y, 490);
+  scene.add(trishuliRiver);
+
+  const sunkoshiRiver = new THREE.Mesh(new THREE.PlaneGeometry(620, 560), riverMat);
+  sunkoshiRiver.rotation.x = -Math.PI / 2;
+  sunkoshiRiver.position.set(610, RIVER_LEVEL_Y, 290);
+  scene.add(sunkoshiRiver);
+
+  // Distant Himalayan Mountain Ring pushed FAR OUT (radius 1150m+ — ZERO overlap with road!)
+  function buildFarHimalayas() {
+    const peakColors = [0x3d364d, 0x4d4360, 0x312c40];
+    const cx = 240, cz = -150;
+    for (let i = 0; i < 40; i++) {
+      const ang = (i / 40) * Math.PI * 2;
+      const dist = 1150 + (i % 3) * 110;
+      const h = 175 + Math.abs(Math.sin(i * 1.9)) * 195;
+      const r = 120 + (i % 4) * 35;
+      const mx = cx + Math.cos(ang) * dist;
+      const mz = cz + Math.sin(ang) * dist;
+
+      const peak = new THREE.Mesh(
+        new THREE.ConeGeometry(r, h, 5),
+        new THREE.MeshStandardMaterial({ color: peakColors[i % 3], roughness: 0.92, flatShading: true })
+      );
+      peak.position.set(mx, h / 2 - 20, mz);
+      scene.add(peak);
+
+      const capH = h * 0.34;
+      const cap = new THREE.Mesh(
+        new THREE.ConeGeometry(r * 0.35, capH, 5),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55, flatShading: true })
+      );
+      cap.position.set(mx, h - capH / 2 - 19.5, mz);
+      scene.add(cap);
+    }
+  }
+  buildFarHimalayas();
+
+  // Subtle Low Guardrails along Sindhuli & Muglin (clean sightline, breakable on left gorge edge!)
+  function buildRoadsideGuardrails() {
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.55, roughness: 0.42 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
+
+    for (let i = 0; i < ROAD_SAMPLES; i += 3) {
+      const f = roadFrames[i];
+      if (f.region === 'kathmandu') continue;
+      const angleY = Math.atan2(f.tangent.x, f.tangent.z);
+
+      // Right side guardrail
+      const rp = f.pos.clone().addScaledVector(f.right, SHOULDER_HALF_W - 0.6);
+      const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.38, 6.2), railMat);
+      rRail.position.set(rp.x, rp.y + 0.55, rp.z);
+      rRail.rotation.y = angleY;
+      scene.add(rRail);
+
+      // Left gorge side: spaced low warning bollards (so player can see the Trishuli River & can plunge over if uncontrolled!)
+      if (i % 6 === 0) {
+        const lp = f.pos.clone().addScaledVector(f.right, -(SHOULDER_HALF_W - 0.5));
+        const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.85, 8), postMat);
+        bollard.position.set(lp.x, lp.y + 0.42, lp.z);
+        scene.add(bollard);
+      }
+    }
+  }
+  buildRoadsideGuardrails();
+
+  // =========================================================================
+  // === LOAD ALL 11 BLENDER .GLB ASSETS (6 VEHICLES + BUILDINGS + TREES)
+  // =========================================================================
+  const gltfLoader = new THREE.GLTFLoader();
+  const vehicleTemplates = {};
+
+  function prepGLB(root) {
+    root.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    return root;
+  }
+
+  function loadGLB(url) {
+    return new Promise((resolve, reject) => {
+      gltfLoader.load(url, (gltf) => resolve(prepGLB(gltf.scene)), undefined, reject);
+    });
+  }
+
+  // Player Rig
+  const playerRoot = new THREE.Group();
+  const playerBody = new THREE.Group();
+  playerRoot.add(playerBody);
+  scene.add(playerRoot);
+
+  const headSpot = new THREE.SpotLight(0xfff5d6, 2.4, 70, Math.PI / 4, 0.55, 1.2);
+  headSpot.position.set(0, 1.5, -1.8);
+  headSpot.target.position.set(0, 0.2, -32);
+  playerBody.add(headSpot, headSpot.target);
+
+  const nitroFlames = [];
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
+  [-0.5, 0.5].forEach((fx) => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.3, 8), flameMat);
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(fx, 0.55, 2.8);
+    cone.visible = false;
+    playerBody.add(cone);
+    nitroFlames.push(cone);
+  });
+
+  // === Realistic 3D Nepal Right-Hand-Drive Cockpit (Visible in COCKPIT 1st-person view) ===
+  const cockpitGroup = new THREE.Group();
+  cockpitGroup.visible = false;
+  playerBody.add(cockpitGroup);
+
+  const cockpitHoodMat = new THREE.MeshStandardMaterial({ color: 0xc20a18, metalness: 0.78, roughness: 0.2 });
+  let steeringWheelMesh = null;
+
+  function build3DCockpit() {
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0x11141c, roughness: 0.72, metalness: 0.2 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x262c38, roughness: 0.45, metalness: 0.65 });
+    const screenMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9 });
+    const gaugeMat = new THREE.MeshBasicMaterial({ color: 0xf5b700 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.8 });
+
+    // Sculpted 3D Dashboard
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.34, 0.56), dashMat);
+    dash.position.set(0, 1.08, -0.82);
+    cockpitGroup.add(dash);
+
+    // Metallic Dashboard Trim Strip
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.035, 0.06), trimMat);
+    strip.position.set(0, 1.18, -0.54);
+    cockpitGroup.add(strip);
+
+    // Center Tesla-style Infotainment Screen (glowing)
+    const centerScreen = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.03), screenMat);
+    centerScreen.position.set(0, 1.24, -0.58);
+    centerScreen.rotation.x = -0.15;
+    cockpitGroup.add(centerScreen);
+
+    // Driver Instrument Cluster Glow (Right-Hand Drive — authentic Nepal!)
+    const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.03), gaugeMat);
+    cluster.position.set(0.36, 1.22, -0.62);
+    cockpitGroup.add(cluster);
+
+    // 3D Steering Wheel (Right side — Nepal RHD, raised cleanly into 1st-person view!)
+    const wheelRig = new THREE.Group();
+    wheelRig.position.set(0.36, 1.24, -0.48);
+    wheelRig.rotation.x = -0.26;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 10, 24), dashMat);
+    const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.025), trimMat);
+    const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.16, 0.025), trimMat);
+    spokeV.position.y = -0.08;
+    const centerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 14), trimMat);
+    centerHub.rotation.x = Math.PI / 2;
+    const topMarker = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.035, 0.03), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
+    topMarker.position.y = 0.17;
+    wheelRig.add(rim, spokeH, spokeV, centerHub, topMarker);
+    cockpitGroup.add(wheelRig);
+    steeringWheelMesh = wheelRig;
+
+    // 3D A-Pillars, Side Door Tops, & Roof Liner (seals peripheral vision at all speeds!)
+    [-0.86, 0.86].forEach((px) => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.92, 0.14), pillarMat);
+      pillar.position.set(px, 1.56, -0.82);
+      pillar.rotation.x = 0.42;
+      pillar.rotation.z = px < 0 ? -0.06 : 0.06;
+      cockpitGroup.add(pillar);
+
+      // Side door sill / window frame so peripheral edges never float
+      const sideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.65, 1.4), dashMat);
+      sideDoor.position.set(px * 1.03, 0.92, -0.35);
+      cockpitGroup.add(sideDoor);
+    });
+    const header = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 0.95), pillarMat);
+    header.position.set(0, 1.9, -0.32);
+    cockpitGroup.add(header);
+
+    // Rear-view mirror hanging from top windshield
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.03), trimMat);
+    mirror.position.set(0, 1.76, -0.72);
+    cockpitGroup.add(mirror);
+
+    // 3D Sculpted Hood / Bonnet visible outside windshield!
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.16, 1.75), cockpitHoodMat);
+    hood.position.set(0, 1.04, -1.85);
+    hood.rotation.x = 0.04;
+    cockpitGroup.add(hood);
+  }
+  build3DCockpit();
+
+  const HOOD_COLORS = {
+    tesla_plaid: 0xc20a18,
+    cybertruck: 0xb8bfc9,
+    scorpio: 0x161a24,
+    micro: 0xf1f5f9,
+    tata: 0xc72414,
+    tipper: 0xeb900a,
+  };
+
+  let activeVehicleMesh = null;
+  let playerWheelMeshes = [];
+
+  function mountPlayerVehicle(key) {
+    selectedVehicle = key;
+    if (activeVehicleMesh) playerBody.remove(activeVehicleMesh);
+    playerWheelMeshes = [];
+
+    const tpl = vehicleTemplates[key];
+    if (!tpl) return;
+    activeVehicleMesh = tpl.clone(true);
+    playerBody.add(activeVehicleMesh);
+
+    const spec = CAR_SPECS[key];
+    const zBack = spec.isBike ? 1.25 : key === 'tata' || key === 'tipper' ? 3.8 : 2.65;
+    flameMat.color.setHex(spec.isEV ? 0x38bdf8 : 0xff6b00);
+    nitroFlames.forEach((f, idx) => {
+      f.position.z = zBack;
+      f.position.x = spec.isBike ? 0.21 : idx === 0 ? -0.5 : 0.5;
+    });
+    cockpitHoodMat.color.setHex(HOOD_COLORS[key] || 0x222222);
+
+    activeVehicleMesh.traverse((obj) => {
+      if (obj.isMesh && (obj.name.includes('_Tire') || obj.name.includes('_Rim') || obj.name.includes('_Hub'))) {
+        playerWheelMeshes.push(obj);
+      }
+    });
+    hudMaxSpeed.textContent = `MAX ${spec.maxSpeedKmh}`;
+  }
+
+  // AI Traffic — NEPAL LEFT-HAND TRAFFIC (LHT) with Smooth Wheel Spin!
+  const aiTraffic = [];
+
+  function spawnAITraffic() {
+    const keysList = ['tata', 'tipper', 'scorpio', 'micro', 'tesla_plaid', 'cybertruck', 'duke390', 'pulsar220', 'bullet'];
+    for (let i = 0; i < 16; i++) {
+      const k = keysList[i % keysList.length];
+      const tpl = vehicleTemplates[k];
+      if (!tpl) continue;
+      const mesh = tpl.clone(true);
+      const wheels = [];
+      mesh.traverse((obj) => {
+        if (obj.isMesh && (obj.name.includes('_Tire') || obj.name.includes('_Rim') || obj.name.includes('_Hub'))) {
+          wheels.push(obj);
+        }
+      });
+      scene.add(mesh);
+      const dir = i % 2 === 0 ? 1 : -1;
+      aiTraffic.push({
+        key: k,
+        mesh,
+        wheels,
+        u: (i / 16 + 0.05) % 1,
+        dir,
+        laneOffset: dir === 1 ? -3.5 : 3.5, // NEPAL LEFT-HAND DRIVING!
+        speedU: (dir === 1 ? 0.0044 : -0.0040) * (CAR_SPECS[k].maxSpeedKmh / 140),
+        radius: CAR_SPECS[k].radius,
+      });
+    }
+  }
+
+  async function loadAllBlenderAssets() {
+    try {
+      const [
+        newari, modern, temple, roadSeg, treeTpl, bouddhaTpl, airportTpl,
+        tata, tipper, scorpio, micro, plaid, cyber,
+        fz, pulsar220, bullet, duke390, mt15,
+      ] = await Promise.all([
+        loadGLB('assets/newari_house.glb'),
+        loadGLB('assets/modern_ktm_building.glb'),
+        loadGLB('assets/nepali_temple.glb'),
+        loadGLB('assets/ktm_road_segment.glb'),
+        loadGLB('assets/realistic_tree.glb'),
+        loadGLB('assets/bouddha_stupa.glb'),
+        loadGLB('assets/airport_terminal.glb'),
+        loadGLB('assets/tata_truck.glb'),
+        loadGLB('assets/tipper_truck.glb'),
+        loadGLB('assets/scorpio_suv.glb'),
+        loadGLB('assets/hiace_micro.glb'),
+        loadGLB('assets/tesla_plaid.glb'),
+        loadGLB('assets/tesla_cybertruck.glb'),
+        loadGLB('assets/bike_fz.glb'),
+        loadGLB('assets/bike_pulsar220.glb'),
+        loadGLB('assets/bike_bullet.glb'),
+        loadGLB('assets/bike_duke390.glb'),
+        loadGLB('assets/bike_mt15.glb'),
+      ]);
+
+      vehicleTemplates.tata = tata;
+      vehicleTemplates.tipper = tipper;
+      vehicleTemplates.scorpio = scorpio;
+      vehicleTemplates.micro = micro;
+      vehicleTemplates.tesla_plaid = plaid;
+      vehicleTemplates.cybertruck = cyber;
+      vehicleTemplates.fz = fz;
+      vehicleTemplates.pulsar220 = pulsar220;
+      vehicleTemplates.bullet = bullet;
+      vehicleTemplates.duke390 = duke390;
+      vehicleTemplates.mt15 = mt15;
+
+      // === Place Iconic Real-World Nepali Landmarks ===
+      // 1. Bouddhanath Stupa right beside Chabahil · Bouddha!
+      const bChowk = getChowkById('chabahil');
+      const bIdx = Math.floor(bChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
+      const bf = roadFrames[bIdx];
+      const bouddha = bouddhaTpl.clone(true);
+      bouddha.position.copy(bf.pos).addScaledVector(bf.right, 34);
+      bouddha.scale.set(1.35, 1.35, 1.35);
+      scene.add(bouddha);
+
+      // 2. Tribhuvan International Airport (Terminal + ATC Tower + Nepal Airlines Jet!) beside Airport Road!
+      const aChowk = getChowkById('airport');
+      const aIdx = Math.floor(aChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
+      const af = roadFrames[aIdx];
+      const airport = airportTpl.clone(true);
+      airport.position.copy(af.pos).addScaledVector(af.right, 44);
+      airport.rotation.y = Math.atan2(af.tangent.x, af.tangent.z);
+      scene.add(airport);
+
+      // Place Kathmandu Buildings, Road Segments, and REALISTIC Branching Trees!
+      for (let i = 0; i < ROAD_SAMPLES; i += 3) {
+        const f = roadFrames[i];
+        const angleY = Math.atan2(f.tangent.x, f.tangent.z);
+
+        if (f.region === 'kathmandu') {
+          const seg = roadSeg.clone(true);
+          seg.position.copy(f.pos);
+          seg.rotation.y = angleY;
+          scene.add(seg);
+
+          // Leave clear view of Bouddha Stupa and Tribhuvan Airport on the right side near those landmarks!
+          const nearBouddha = Math.abs(f.u - bChowk.u) < 0.025;
+          const nearAirport = Math.abs(f.u - aChowk.u) < 0.03;
+
+          [-1, 1].forEach((side) => {
+            if (side === 1 && (nearBouddha || nearAirport)) return;
+            const roll = (i + (side === 1 ? 4 : 0)) % 9;
+            let bldg;
+            let distOut = 18.0;
+            if (roll === 0) {
+              bldg = temple.clone(true);
+              distOut = 19.4;
+            } else if (roll % 2 === 1) {
+              bldg = newari.clone(true);
+              distOut = 17.4;
+            } else {
+              bldg = modern.clone(true);
+              distOut = 18.2;
+            }
+            const bp = f.pos.clone().addScaledVector(f.right, side * distOut);
+            bldg.position.copy(bp);
+            bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
+            scene.add(bldg);
+          });
+        } else if (f.region === 'sindhuli' && i % 6 === 0) {
+          // Realistic branching Nepali trees along Sindhuli hills (leaving clear river gorge view!)
+          [-1, 1].forEach((side) => {
+            const distOut = 23 + ((i * 7 + (side > 0 ? 5 : 0)) % 14);
+            const tp = f.pos.clone().addScaledVector(f.right, side * distOut);
+            const tFrac = (distOut - SHOULDER_HALF_W) / (56 - SHOULDER_HALF_W);
+            const groundY = f.pos.y + (-14.5 - f.pos.y) * Math.min(1, tFrac);
+            const tree = treeTpl.clone(true);
+            tree.position.set(tp.x, groundY - 0.5, tp.z);
+            tree.rotation.y = (i * 1.7) % (Math.PI * 2);
+            const sc = 0.9 + ((i % 4) * 0.16);
+            tree.scale.set(sc, sc, sc);
+            scene.add(tree);
+          });
+        } else if (f.region === 'muglin' && i % 9 === 0) {
+          const tp = f.pos.clone().addScaledVector(f.right, 34);
+          const tree = treeTpl.clone(true);
+          tree.position.set(tp.x, f.pos.y + 18, tp.z);
+          tree.rotation.y = (i * 1.3) % (Math.PI * 2);
+          scene.add(tree);
+        }
+      }
+
+      mountPlayerVehicle(selectedVehicle);
+      spawnAITraffic();
+      console.log('All 18 Blender GLB assets (11 vehicles + Bouddha + Airport + realistic trees) loaded cleanly.');
+    } catch (err) {
+      console.error('Error loading Blender GLB assets:', err);
+    }
+  }
+  loadAllBlenderAssets();
+
+  // =========================================================================
+  // === OPEN-WORLD PHYSICS, RIVER FALL ANIMATION & STATE
+  // =========================================================================
+  let state = 'menu';
+  let selectedVehicle = 'duke390';
+  let spawnRegion = 'kathmandu';
+  let currentTimeKey = 'sunset';
+  let camIndex = 0;
+
+  let score = 0;
+  let rupees = 0;
+  let odometerKm = 0;
+
+  const playerPos = new THREE.Vector3(0, 0, 0);
+  let heading = 0;
+  let forwardVel = 0;
+  let lateralVel = 0;
+  let steerAngle = 0;
+  let slipAngle = 0;
+  let bodyPitch = 0;
+  let bodyRoll = 0;
+  let suspY = 0;
+  let suspVel = 0;
+  let nearestIdx = 0;
+
+  // River Fall Animation State!
+  let isFalling = false;
+  let fallTimer = 0;
+  let splashed = false;
+  const fallVel = new THREE.Vector3();
+  const fallSpin = new THREE.Vector3();
+  const fallCamPos = new THREE.Vector3();
+
+  let nitro = 100;
+  let currentGear = 1;
+  let shakeTimer = 0;
+  let hornCooldown = 0;
+  let roadTime = 0;
+  let menuOrbitAngle = 0.55;
+
+  let skillPts = 0;
+  let skillMult = 1.0;
+  let skillTimer = 0;
+  let skillLabel = 'SINDHULI DRIFT!';
+
+  let particles = [];
+  const keys = { left: false, right: false, gas: false, brake: false, drift: false, nitro: false };
+
+  function showQuip(text, color = '#f5b700') {
+    const el = document.createElement('div');
+    el.className = 'quip-toast';
+    el.textContent = text;
+    el.style.color = color;
+    quipLayer.appendChild(el);
+    setTimeout(() => el.remove(), 1180);
+  }
+
+  function applyTimeOfDay(key) {
+    currentTimeKey = key;
+    const p = TIME_PRESETS[key];
+    scene.background = new THREE.Color(p.sky);
+    scene.fog = new THREE.FogExp2(p.fog, key === 'night' ? 0.0022 : 0.0017);
+    sunLight.color.setHex(p.sunColor);
+    sunLight.intensity = p.sunInt;
+    ambLight.color.setHex(p.ambColor);
+    ambLight.intensity = p.ambInt;
+    headSpot.intensity = key === 'night' ? 4.4 : 2.2;
+    btnTime.textContent = p.label;
+    document.querySelectorAll('.time-opt').forEach((b) => b.classList.toggle('active', b.dataset.time === key));
+  }
+
+  function teleportToRegion(regionKey) {
+    spawnRegion = regionKey;
+    isFalling = false;
+    splashed = false;
+    fallBanner.classList.add('hidden');
+
+    const targetU = regionKey === 'kathmandu' ? 0.0 : regionKey === 'sindhuli' ? 0.80 : 0.52;
+    const targetIdx = Math.floor(targetU * ROAD_SAMPLES) % ROAD_SAMPLES;
+    nearestIdx = targetIdx;
+    const f = roadFrames[targetIdx];
+
+    // NEPAL LEFT-HAND DRIVING: Spawn cleanly in the LEFT lane (-3.5)!
+    playerPos.copy(f.pos).addScaledVector(f.right, -3.5);
+    playerPos.y = f.pos.y + 0.05;
+    heading = Math.atan2(-f.tangent.x, -f.tangent.z);
+    forwardVel = 0;
+    lateralVel = 0;
+    steerAngle = 0;
+    slipAngle = 0;
+    bodyPitch = 0;
+    bodyRoll = 0;
+
+    // Clear any AI traffic too close to the spawn point so player never spawns inside a truck!
+    for (const ai of aiTraffic) {
+      if (ai.mesh.position.distanceTo(playerPos) < 35) {
+        ai.u = (ai.u + 0.035) % 1;
+      }
+    }
+
+    document.querySelectorAll('.ft-btn').forEach((b) => b.classList.toggle('active', b.dataset.region === regionKey));
+    document.querySelectorAll('.spawn-opt').forEach((b) => b.classList.toggle('active', b.dataset.region === regionKey));
+
+    if (state === 'playing') {
+      const names = {
+        kathmandu: '🏙️ KOTESHWOR CHOWK · KATHMANDU RING ROAD',
+        sindhuli: '🏔️ SINDHULI BP HIGHWAY · HAIRPIN CURVES',
+        muglin: '🪨 MUGLIN CLIFFSIDE · TRISHULI RIVER',
+      };
+      showQuip(names[regionKey], '#38bdf8');
+    }
+  }
+
+  function findNearestFrame(pos, hintIdx) {
+    let bestIdx = hintIdx;
+    let bestDistSq = Infinity;
+    for (let offset = -24; offset <= 24; offset++) {
+      const idx = (hintIdx + offset + ROAD_SAMPLES) % ROAD_SAMPLES;
+      const fp = roadFrames[idx].pos;
+      const dx = pos.x - fp.x;
+      const dz = pos.z - fp.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestIdx = idx;
+      }
+    }
+    if (bestDistSq > 900) {
+      for (let i = 0; i < ROAD_SAMPLES; i++) {
+        const fp = roadFrames[i].pos;
+        const dx = pos.x - fp.x;
+        const dz = pos.z - fp.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestIdx = i;
+        }
+      }
+    }
+    return bestIdx;
+  }
+
+  function triggerRiverFall(fwdVec, rightVec, region) {
+    isFalling = true;
+    fallTimer = 0;
+    splashed = false;
+    cockpitGroup.visible = false;
+    if (activeVehicleMesh) activeVehicleMesh.visible = true;
+    breakSkillChain();
+    window.horizonAudio.playCrash();
+
+    const titleEl = fallBanner.querySelector('.fall-title');
+    if (titleEl) {
+      titleEl.textContent = region === 'sindhuli' ? '🌊 SUNKOSHI GORGE PLUNGE!' : '🌊 TRISHULI RIVER PLUNGE!';
+    }
+
+    // Launch outward & forward over the cliff edge!
+    fallVel.copy(fwdVec).multiplyScalar(Math.max(10, forwardVel * 0.85));
+    fallVel.addScaledVector(rightVec, lateralVel * 0.9 - 7.5);
+    fallVel.y = 3.2; // slight launch arc before plunging!
+
+    fallSpin.set((Math.random() - 0.5) * 3.5, (Math.random() - 0.5) * 1.5, 2.8 + Math.random() * 2.2);
+    fallCamPos.copy(camera.position);
+    fallBanner.classList.remove('hidden');
+  }
+
+  function spawnWaterSplash(pos) {
+    window.horizonAudio.playSplash();
+    for (let i = 0; i < 36; i++) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45 + Math.random() * 0.85, 6, 6),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xe0f7ff : 0x7dd3fc, transparent: true, opacity: 0.85 })
+      );
+      m.position.set(pos.x + (Math.random() - 0.5) * 3, RIVER_LEVEL_Y + 0.5, pos.z + (Math.random() - 0.5) * 3);
+      scene.add(m);
+      particles.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 14,
+        vy: 6 + Math.random() * 14,
+        vz: (Math.random() - 0.5) * 14,
+        grav: -18,
+        life: 1.1 + Math.random() * 0.5,
+      });
+    }
+  }
+
+  function spawnWheelDust(isDirt) {
+    const color = isDirt ? 0x9c7a54 : 0xe2e8f0;
+    const fwd = new THREE.Vector3(-Math.sin(heading), 0, -Math.cos(heading));
+    const right = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+    [-0.9, 0.9].forEach((s) => {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(isDirt ? 0.4 : 0.28, 6, 6),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isDirt ? 0.52 : 0.38 })
+      );
+      m.position.copy(playerPos).addScaledVector(fwd, -1.8).addScaledVector(right, s);
+      m.position.y += 0.32;
+      scene.add(m);
+      particles.push({ mesh: m, vx: 0, vy: 1.4, vz: 0, grav: 0, life: 0.5 });
+    });
+  }
+
+  function addSkill(pts, label) {
+    skillPts += pts;
+    skillMult = Math.min(10.0, +(skillMult + 0.12).toFixed(1));
+    skillTimer = 3.2;
+    skillLabel = label;
+    skillChainEl.classList.remove('hidden');
+  }
+
+  function bankSkillChain() {
+    if (skillPts <= 0) return;
+    const total = Math.round(skillPts * skillMult);
+    score += total;
+    const earned = Math.max(10, Math.round(total * 0.15));
+    rupees += earned;
+    if (Math.floor(score) > bestScore) {
+      bestScore = Math.floor(score);
+      localStorage.setItem(KEY_BEST, String(bestScore));
+    }
+    totalBank += earned;
+    localStorage.setItem(KEY_BANK, String(totalBank));
+    refreshRecords();
+
+    window.horizonAudio.playBankSkill();
+    showQuip(`+${total.toLocaleString()} SKILL · +Rs.${earned} 🔥`, '#4ade80');
+    skillPts = 0;
+    skillMult = 1.0;
+    skillTimer = 0;
+    skillChainEl.classList.add('hidden');
+  }
+
+  function breakSkillChain() {
+    skillPts = 0;
+    skillMult = 1.0;
+    skillTimer = 0;
+    skillChainEl.classList.add('hidden');
+  }
+
+  function enterOpenWorld() {
+    state = 'playing';
+    mountPlayerVehicle(selectedVehicle);
+    teleportToRegion(spawnRegion);
+    startScreen.classList.add('hidden');
+    hud.classList.remove('hidden');
+    tachometer.classList.remove('hidden');
+    minimapWrap.classList.remove('hidden');
+    mobileControls.classList.remove('hidden');
+    window.horizonAudio.startEngine();
+    window.horizonAudio.playHorn(CAR_SPECS[selectedVehicle].audioType);
+    showQuip(`DRIVING ${CAR_SPECS[selectedVehicle].name.toUpperCase()} 🇳🇵`, '#f5b700');
+  }
+
+  function openGarage() {
+    state = 'menu';
+    isFalling = false;
+    fallBanner.classList.add('hidden');
+    bankSkillChain();
+    window.horizonAudio.stopEngine();
+    nitroVignette.classList.remove('active');
+    hud.classList.add('hidden');
+    tachometer.classList.add('hidden');
+    minimapWrap.classList.add('hidden');
+    mobileControls.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+  }
+
+  // === Controls ===
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') keys.left = true;
+    if (k === 'arrowright' || k === 'd') keys.right = true;
+    if (k === 'arrowup' || k === 'w') keys.gas = true;
+    if (k === 'arrowdown' || k === 's') keys.brake = true;
+    if (k === ' ') {
+      if (state === 'playing') e.preventDefault();
+      keys.drift = true;
+    }
+    if (e.key === 'Shift') keys.nitro = true;
+    if (k === 'h' && state === 'playing' && hornCooldown <= 0) {
+      hornCooldown = 0.8;
+      window.horizonAudio.playHorn(CAR_SPECS[selectedVehicle].audioType);
+      showQuip('PAAAW! SIDE DINUS! 📯', '#fde047');
+    }
+    if (k === 'c' && state === 'playing') {
+      camIndex = (camIndex + 1) % CAM_MODES.length;
+      btnCam.textContent = `🎥 ${CAM_MODES[camIndex]}`;
+    }
+    if (k === 't') {
+      const order = ['sunset', 'night', 'dawn'];
+      applyTimeOfDay(order[(order.indexOf(currentTimeKey) + 1) % order.length]);
+    }
+    if (k === 'm') {
+      const muted = window.horizonAudio.toggleMute();
+      btnMute.textContent = muted ? '🔇' : '🔊';
+    }
+    if (k === 'v' && state === 'playing') openGarage();
+    if (k === '1' && state === 'playing') teleportToRegion('kathmandu');
+    if (k === '2' && state === 'playing') teleportToRegion('sindhuli');
+    if (k === '3' && state === 'playing') teleportToRegion('muglin');
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') keys.left = false;
+    if (k === 'arrowright' || k === 'd') keys.right = false;
+    if (k === 'arrowup' || k === 'w') keys.gas = false;
+    if (k === 'arrowdown' || k === 's') keys.brake = false;
+    if (k === ' ') keys.drift = false;
+    if (e.key === 'Shift') keys.nitro = false;
+  });
+
+  function bindHold(id, prop) {
+    const el = document.getElementById(id);
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[prop] = true; });
+    el.addEventListener('pointerup', () => { keys[prop] = false; });
+    el.addEventListener('pointerleave', () => { keys[prop] = false; });
+    el.addEventListener('pointercancel', () => { keys[prop] = false; });
+  }
+  bindHold('btn-left', 'left');
+  bindHold('btn-right', 'right');
+  bindHold('btn-gas', 'gas');
+  bindHold('btn-brake', 'brake');
+  bindHold('btn-drift', 'drift');
+  bindHold('btn-nitro', 'nitro');
+
+  document.querySelectorAll('.car-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.car-card').forEach((c) => c.classList.remove('active'));
+      card.classList.add('active');
+      mountPlayerVehicle(card.dataset.vehicle);
+    });
+  });
+
+  document.querySelectorAll('.spawn-opt').forEach((opt) => {
+    opt.addEventListener('click', () => teleportToRegion(opt.dataset.region));
+  });
+  document.querySelectorAll('.ft-btn').forEach((btn) => {
+    btn.addEventListener('click', () => teleportToRegion(btn.dataset.region));
+  });
+  document.querySelectorAll('.time-opt').forEach((opt) => {
+    opt.addEventListener('click', () => applyTimeOfDay(opt.dataset.time));
+  });
+
+  btnStart.addEventListener('click', enterOpenWorld);
+  btnGarageHud.addEventListener('click', openGarage);
+  btnCam.addEventListener('click', () => {
+    camIndex = (camIndex + 1) % CAM_MODES.length;
+    btnCam.textContent = `🎥 ${CAM_MODES[camIndex]}`;
+  });
+  btnTime.addEventListener('click', () => {
+    const order = ['sunset', 'night', 'dawn'];
+    applyTimeOfDay(order[(order.indexOf(currentTimeKey) + 1) % order.length]);
+  });
+  btnMute.addEventListener('click', () => {
+    const muted = window.horizonAudio.toggleMute();
+    btnMute.textContent = muted ? '🔇' : '🔊';
+  });
+
+  // === Mini-Map ===
+  function drawMiniMap() {
+    const W = minimapCanvas.width;
+    const H = minimapCanvas.height;
+    mmCtx.clearRect(0, 0, W, H);
+    mmCtx.fillStyle = 'rgba(10, 14, 24, 0.9)';
+    mmCtx.fillRect(0, 0, W, H);
+
+    const pad = 16;
+    const spanX = Math.max(1, mmMaxX - mmMinX);
+    const spanZ = Math.max(1, mmMaxZ - mmMinZ);
+    const scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanZ);
+    const offX = (W - spanX * scale) / 2;
+    const offZ = (H - spanZ * scale) / 2;
+    const toMM = (x, z) => [offX + (x - mmMinX) * scale, offZ + (z - mmMinZ) * scale];
+
+    const colors = { kathmandu: '#e11d48', sindhuli: '#f5b700', muglin: '#38bdf8' };
+    mmCtx.lineWidth = 4;
+    for (let i = 0; i < ROAD_SAMPLES; i += 2) {
+      const f1 = roadFrames[i];
+      const f2 = roadFrames[(i + 2) % ROAD_SAMPLES];
+      const [x1, y1] = toMM(f1.pos.x, f1.pos.z);
+      const [x2, y2] = toMM(f2.pos.x, f2.pos.z);
+      mmCtx.strokeStyle = colors[f1.region];
+      mmCtx.beginPath();
+      mmCtx.moveTo(x1, y1);
+      mmCtx.lineTo(x2, y2);
+      mmCtx.stroke();
+    }
+
+    // Draw Chowk labels on the Kathmandu Valley GPS Mini-Map!
+    mmCtx.font = 'bold 8px sans-serif';
+    mmCtx.textAlign = 'center';
+    for (const c of CHOWKS) {
+      if (!c.worldPos) continue;
+      const [cx, cy] = toMM(c.worldPos.x, c.worldPos.z);
+      mmCtx.fillStyle = '#0f172a';
+      mmCtx.fillRect(cx - 12, cy - 6, 24, 10);
+      mmCtx.fillStyle = '#fde68a';
+      mmCtx.fillText(c.short, cx, cy + 2);
+    }
+
+    // Active Quest Waypoint pulsing marker on GPS
+    if (beaconGroup.visible) {
+      const [bx, by] = toMM(beaconGroup.position.x, beaconGroup.position.z);
+      mmCtx.strokeStyle = '#fde047';
+      mmCtx.lineWidth = 2;
+      mmCtx.beginPath();
+      mmCtx.arc(bx, by, 5 + Math.sin(roadTime * 6) * 2, 0, Math.PI * 2);
+      mmCtx.stroke();
+    }
+
+    mmCtx.fillStyle = '#94a3b8';
+    for (const ai of aiTraffic) {
+      const [ax, ay] = toMM(ai.mesh.position.x, ai.mesh.position.z);
+      mmCtx.beginPath();
+      mmCtx.arc(ax, ay, 2.1, 0, Math.PI * 2);
+      mmCtx.fill();
+    }
+
+    const [px, py] = toMM(playerPos.x, playerPos.z);
+    mmCtx.save();
+    mmCtx.translate(px, py);
+    mmCtx.rotate(-heading);
+    mmCtx.fillStyle = '#ffffff';
+    mmCtx.beginPath();
+    mmCtx.moveTo(0, -6.5);
+    mmCtx.lineTo(4.5, 5);
+    mmCtx.lineTo(-4.5, 5);
+    mmCtx.closePath();
+    mmCtx.fill();
+    mmCtx.restore();
+  }
+
+  applyTimeOfDay('sunset');
+  teleportToRegion('kathmandu');
+
+  // Reusable scratch vectors for 60fps zero-GC hot loop
+  const _fwd = new THREE.Vector3();
+  const _right = new THREE.Vector3();
+  const _toP = new THREE.Vector3();
+  const _slope = new THREE.Vector3();
+  const _camTarget = new THREE.Vector3();
+  const _lookTarget = new THREE.Vector3();
+
+  const clock = new THREE.Clock();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.035, clock.getDelta());
+    roadTime += dt;
+
+    // Animate Trishuli River current smoothly
+    riverTex.offset.y -= dt * 0.14;
+
+    // Update AI Traffic with CONTINUOUS Fractional Interpolation (Silky 60fps — ZERO frame-by-frame jumping!)
+    for (const ai of aiTraffic) {
+      ai.u = (ai.u + ai.speedU * dt + 1) % 1;
+      const fExact = ai.u * ROAD_SAMPLES;
+      const i0 = Math.floor(fExact) % ROAD_SAMPLES;
+      const i1 = (i0 + 1) % ROAD_SAMPLES;
+      const alpha = fExact - Math.floor(fExact);
+
+      const f0 = roadFrames[i0];
+      const f1 = roadFrames[i1];
+
+      const rx = f0.right.x + (f1.right.x - f0.right.x) * alpha;
+      const rz = f0.right.z + (f1.right.z - f0.right.z) * alpha;
+      const px = f0.pos.x + (f1.pos.x - f0.pos.x) * alpha + rx * ai.laneOffset;
+      const py = f0.pos.y + (f1.pos.y - f0.pos.y) * alpha + 0.05;
+      const pz = f0.pos.z + (f1.pos.z - f0.pos.z) * alpha + rz * ai.laneOffset;
+
+      const tx0 = f0.tangent.x + (f1.tangent.x - f0.tangent.x) * alpha;
+      const ty0 = f0.tangent.y + (f1.tangent.y - f0.tangent.y) * alpha;
+      const tz0 = f0.tangent.z + (f1.tangent.z - f0.tangent.z) * alpha;
+      const tx = ai.dir === 1 ? tx0 : -tx0;
+      const ty = ai.dir === 1 ? ty0 : -ty0;
+      const tz = ai.dir === 1 ? tz0 : -tz0;
+
+      ai.mesh.position.set(px, py, pz);
+      ai.mesh.rotation.order = 'YXZ';
+      ai.mesh.rotation.y = Math.atan2(-tx, -tz);
+      ai.mesh.rotation.x = Math.asin(Math.max(-0.35, Math.min(0.35, ty)));
+
+      // Smoothly spin AI vehicle wheels!
+      const wheelSpin = Math.abs(ai.speedU) * 3400 * dt * 2.1;
+      for (const w of ai.wheels) w.rotation.x -= wheelSpin;
+    }
+
+    // Update Particles (dust & river splash)
+    particles = particles.filter((p) => {
+      p.life -= dt;
+      p.vy += p.grav * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.mesh.scale.multiplyScalar(1 + dt * 1.4);
+      p.mesh.material.opacity = Math.max(0, p.life);
+      if (p.life <= 0) {
+        scene.remove(p.mesh);
+        return false;
+      }
+      return true;
+    });
+
+    if (state !== 'playing') {
+      cockpitGroup.visible = false;
+      if (activeVehicleMesh) activeVehicleMesh.visible = true;
+      menuOrbitAngle += dt * 0.35;
+      playerRoot.position.copy(playerPos);
+      playerRoot.rotation.set(0, heading, 0);
+      playerBody.position.set(0, 0, 0);
+      playerBody.rotation.set(0, 0, 0);
+
+      const dist = selectedVehicle === 'tata' || selectedVehicle === 'tipper' ? 9.6 : 7.4;
+      camera.position.set(
+        playerPos.x + Math.sin(menuOrbitAngle) * dist,
+        playerPos.y + 2.8 + Math.sin(menuOrbitAngle * 0.7) * 0.3,
+        playerPos.z + Math.cos(menuOrbitAngle) * dist
+      );
+      camera.lookAt(playerPos.x, playerPos.y + 1.2, playerPos.z);
+      sunLight.position.set(playerPos.x + 70, playerPos.y + 90, playerPos.z - 110);
+      sunLight.target.position.copy(playerPos);
+      renderer.render(scene, camera);
+      return;
+    }
+
+    // === RIVER FALL ANIMATION STATE ===
+    if (isFalling) {
+      fallTimer += dt;
+      fallVel.y -= 16.5 * dt; // Gravity plunging into gorge
+      playerPos.addScaledVector(fallVel, dt);
+      playerRoot.position.copy(playerPos);
+      playerBody.rotation.x += fallSpin.x * dt;
+      playerBody.rotation.y += fallSpin.y * dt;
+      playerBody.rotation.z += fallSpin.z * dt;
+
+      if (!splashed && playerPos.y <= RIVER_LEVEL_Y + 0.4) {
+        splashed = true;
+        spawnWaterSplash(playerPos);
+        fallVel.multiplyScalar(0.18);
+        fallSpin.multiplyScalar(0.2);
+      }
+
+      if (splashed) {
+        // Bob gently in Trishuli River while sinking slightly
+        playerPos.y = Math.max(RIVER_LEVEL_Y - 1.4, playerPos.y - 0.8 * dt);
+        playerRoot.position.y = playerPos.y;
+      }
+
+      // Dramatic cliffside camera watching the vehicle plunge into Trishuli!
+      camera.position.lerp(fallCamPos, 1 - Math.exp(-3 * dt));
+      camera.lookAt(playerPos);
+
+      if (fallTimer >= 2.9) {
+        // Recover cleanly back onto the left lane!
+        const f = roadFrames[nearestIdx];
+        isFalling = false;
+        splashed = false;
+        fallBanner.classList.add('hidden');
+        playerPos.copy(f.pos).addScaledVector(f.right, -3.5);
+        playerPos.y = f.pos.y + 0.05;
+        heading = Math.atan2(-f.tangent.x, -f.tangent.z);
+        forwardVel = 0;
+        lateralVel = 0;
+        playerBody.rotation.set(0, 0, 0);
+        showQuip('RECOVERED TO LEFT LANE 🇳🇵', '#4ade80');
+      }
+
+      renderer.render(scene, camera);
+      return;
+    }
+
+    const spec = CAR_SPECS[selectedVehicle];
+    const maxSpeedMs = spec.maxSpeedKmh / 3.6;
+    const isNitro = keys.nitro && nitro > 2 && forwardVel > 2;
+    const steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+
+    nearestIdx = findNearestFrame(playerPos, nearestIdx);
+    const frame = roadFrames[nearestIdx];
+    const nextFrame = roadFrames[(nearestIdx + 1) % ROAD_SAMPLES];
+    _toP.subVectors(playerPos, frame.pos);
+    const latOffset = _toP.dot(frame.right);
+    const absLat = Math.abs(latOffset);
+    const isOffRoad = absLat > ROAD_HALF_W;
+    const isMuglinGravel = frame.region === 'muglin';
+
+    // === 1. Longitudinal Physics with Strict Per-Vehicle Speed Limiter ===
+    const absSpeed = Math.abs(forwardVel);
+    const speedFrac = Math.min(1.12, absSpeed / maxSpeedMs);
+
+    let gear = 1;
+    for (let g = 1; g <= 6; g++) {
+      if (speedFrac >= GEAR_RATIOS[g - 1]) gear = g;
+    }
+    if (forwardVel < -0.5) {
+      currentGear = 'R';
+    } else {
+      if (typeof currentGear === 'number' && gear > currentGear && !spec.isEV) {
+        window.horizonAudio.playGearShift();
+      }
+      currentGear = spec.isEV ? 'D' : gear;
+    }
+
+    const gMin = GEAR_RATIOS[gear - 1];
+    const gMax = GEAR_RATIOS[gear];
+    const rpmNorm = spec.isEV
+      ? Math.min(1.0, Math.max(0.12, speedFrac))
+      : Math.min(1.0, Math.max(0.15, (speedFrac - gMin) / Math.max(0.05, gMax - gMin)));
+
+    const torqueCurve = spec.isEV ? 1.0 : 0.68 + 0.44 * Math.sin(rpmNorm * Math.PI * 0.9);
+    const activeMaxMs = maxSpeedMs * (isNitro ? 1.08 : 1.0);
+
+    let driveForce = 0;
+    let brakeForce = 0;
+    if (keys.gas || isNitro) {
+      if (forwardVel < activeMaxMs) {
+        // Smoothly taper drive force as approaching vehicle's true top speed limit
+        const limiter = Math.max(0, 1 - Math.pow(forwardVel / activeMaxMs, 6));
+        driveForce = spec.engineForce * torqueCurve * (isNitro ? 1.55 : 1.0) * (0.15 + 0.85 * limiter);
+      }
+    } else if (keys.brake) {
+      if (forwardVel > 1.0) {
+        brakeForce = spec.brakeForce;
+      } else {
+        driveForce = -spec.engineForce * 0.42;
+        if (forwardVel < -11) driveForce = 0;
+      }
+    }
+
+    _fwd.set(-Math.sin(heading), 0, -Math.cos(heading));
+    _right.set(Math.cos(heading), 0, -Math.sin(heading));
+    _slope.subVectors(nextFrame.pos, frame.pos).normalize();
+    const slopeSin = _slope.y * _fwd.dot(frame.tangent);
+    const hillForce = -spec.mass * 9.81 * slopeSin * 1.25;
+
+    const aeroDrag = 0.5 * 1.08 * spec.dragArea * forwardVel * Math.abs(forwardVel);
+    const crr = isOffRoad ? 0.052 : isMuglinGravel ? 0.026 : 0.015;
+    const rollingRes = crr * spec.mass * 9.81 * Math.sign(forwardVel);
+    const brakeSign = Math.sign(forwardVel) * brakeForce;
+
+    const netLong = driveForce + hillForce - aeroDrag - rollingRes - brakeSign;
+    let longAccel = netLong / spec.mass;
+    if (!keys.gas && !keys.brake && !isNitro && Math.abs(forwardVel) < 0.6) {
+      forwardVel = 0;
+      longAccel = 0;
+    } else {
+      forwardVel += longAccel * dt;
+      // Hard speed limiter per vehicle!
+      if (forwardVel > activeMaxMs) {
+        forwardVel += (activeMaxMs - forwardVel) * (1 - Math.exp(-8 * dt));
+      }
+    }
+
+    const speedKmh = Math.abs(forwardVel) * 3.6;
+
+    // === 2. Smooth Steering, Drift & Gorge Cliff-Edge Fall Detection ===
+    const maxLock = Math.max(0.26, 0.56 - (absSpeed / 75) * 0.24);
+    const targetSteer = steerInput * maxLock;
+    steerAngle += (targetSteer - steerAngle) * (1 - Math.exp(-(steerInput !== 0 ? 7.5 : 10.5) * dt));
+
+    const isDrifting = keys.drift && absSpeed > 11 && (Math.abs(steerInput) > 0 || Math.abs(lateralVel) > 2.2);
+    const surfaceGripMult = isOffRoad ? spec.offroadGrip : isMuglinGravel ? 0.88 : 1.0;
+    const activeGrip = (isDrifting ? spec.driftGrip : spec.grip) * surfaceGripMult;
+
+    const speedTurnScale = Math.min(1, absSpeed / 6.5) * Math.sign(forwardVel || 1);
+    const yawRate = -steerAngle * spec.steerRate * speedTurnScale * (isDrifting ? 1.32 : 1.0);
+    heading += yawRate * dt;
+
+    lateralVel += yawRate * forwardVel * (isDrifting ? 0.34 : 0.12) * dt;
+    lateralVel *= Math.exp(-activeGrip * dt);
+
+    const targetSlip = isDrifting ? -steerAngle * 0.48 : -steerAngle * 0.08;
+    slipAngle += (targetSlip - slipAngle) * (1 - Math.exp(-8 * dt));
+
+    _fwd.set(-Math.sin(heading), 0, -Math.cos(heading));
+    _right.set(Math.cos(heading), 0, -Math.sin(heading));
+    playerPos.addScaledVector(_fwd, forwardVel * dt);
+    playerPos.addScaledVector(_right, lateralVel * dt);
+
+    const targetY = frame.pos.y + (isOffRoad ? -0.04 : 0.05);
+    playerPos.y += (targetY - playerPos.y) * (1 - Math.exp(-16 * dt));
+
+    // Check Cliff-Edge Plunge on Left Gorge Side (Muglin & Sindhuli!) vs Solid Curbs/Cliffs!
+    const updatedOffset = _toP.subVectors(playerPos, frame.pos).dot(frame.right);
+    if ((frame.region === 'muglin' || frame.region === 'sindhuli') && updatedOffset < -(SHOULDER_HALF_W + 0.6)) {
+      triggerRiverFall(_fwd, _right, frame.region);
+      renderer.render(scene, camera);
+      return;
+    }
+
+    // Strict Kathmandu Asphalt Curb Boundary (stays cleanly inside the yellow-black curbs even on tight bends!)
+    const maxBound = frame.region === 'kathmandu'
+      ? Math.max(4.4, ROAD_HALF_W - spec.radius - 0.95)
+      : SHOULDER_HALF_W - spec.radius * 0.65;
+
+    if (updatedOffset > maxBound) {
+      playerPos.addScaledVector(frame.right, maxBound - updatedOffset);
+      forwardVel *= 0.88;
+      lateralVel = Math.min(0, lateralVel * -0.25);
+      shakeTimer = Math.max(shakeTimer, 0.12);
+      suspVel = -1.2;
+    } else if (frame.region === 'kathmandu' && updatedOffset < -maxBound) {
+      playerPos.addScaledVector(frame.right, -maxBound - updatedOffset);
+      forwardVel *= 0.88;
+      lateralVel = Math.max(0, lateralVel * -0.25);
+      shakeTimer = Math.max(shakeTimer, 0.12);
+      suspVel = -1.2;
+    }
+
+    // AI Traffic Collisions
+    for (const ai of aiTraffic) {
+      const dist = playerPos.distanceTo(ai.mesh.position);
+      const minSep = spec.radius + ai.radius;
+      if (dist < minSep && dist > 0.01) {
+        const push = _toP.subVectors(playerPos, ai.mesh.position).setY(0).normalize();
+        playerPos.addScaledVector(push, minSep - dist + 0.15);
+        forwardVel *= 0.55;
+        suspVel = -3.0;
+        shakeTimer = 0.25;
+        window.horizonAudio.playCrash();
+        breakSkillChain();
+      }
+    }
+
+    // === 3. Suspension, Slope Pitch & Roll ===
+    const bumpAmp = isOffRoad ? 0.048 : isMuglinGravel ? 0.022 : 0.008;
+    const roadBump = Math.sin(roadTime * Math.max(8, absSpeed * 1.05)) * bumpAmp * Math.min(1, absSpeed / 18);
+    suspVel += (-85 * suspY - 11 * suspVel) * dt;
+    suspY += suspVel * dt;
+
+    const roadSlopePitch = Math.asin(Math.max(-0.35, Math.min(0.35, slopeSin)));
+    const accelPitch = Math.max(-0.065, Math.min(0.065, (longAccel / 12) * spec.pitchFactor));
+    bodyPitch += (roadSlopePitch + accelPitch - bodyPitch) * (1 - Math.exp(-9 * dt));
+
+    const targetRoll = spec.isBike
+      ? Math.max(-0.46, Math.min(0.46, -steerAngle * spec.rollFactor * Math.min(1.5, absSpeed / 16) * 2.1))
+      : Math.max(-0.13, Math.min(0.13, yawRate * (absSpeed / 22) * spec.rollFactor));
+    bodyRoll += (targetRoll - bodyRoll) * (1 - Math.exp(-9 * dt));
+
+    playerRoot.position.copy(playerPos);
+    playerRoot.rotation.set(0, heading + slipAngle, 0);
+    playerBody.position.y = suspY + roadBump;
+    playerBody.rotation.set(bodyPitch, 0, bodyRoll);
+
+    const wheelDelta = (forwardVel / spec.wheelRadius) * dt;
+    for (const w of playerWheelMeshes) w.rotation.x -= wheelDelta;
+
+    // Nitro, Dust & Skill Chains
+    if (isNitro) {
+      nitro = Math.max(0, nitro - 24 * dt);
+      shakeTimer = Math.max(shakeTimer, 0.04);
+    } else {
+      nitro = Math.min(100, nitro + (isDrifting ? 15 : 5) * dt);
+    }
+    nitroVignette.classList.toggle('active', isNitro);
+    nitroFlames.forEach((fl) => {
+      fl.visible = isNitro;
+      if (isNitro) fl.scale.y = 0.8 + Math.random() * 0.65;
+    });
+
+    window.horizonAudio.updateEngine(rpmNorm, isDrifting, isNitro, spec.audioType);
+
+    if (isDrifting) {
+      if (Math.random() < 0.65) spawnWheelDust(isOffRoad || isMuglinGravel);
+      const driftLbl = frame.region === 'sindhuli' ? 'SINDHULI HAIRPIN DRIFT! 🏔️' : isOffRoad ? 'MUGLIN DIRT DRIFT! 🪨' : 'RING ROAD DRIFT! 💨';
+      addSkill(160 * dt, driftLbl);
+    } else if (isOffRoad && speedKmh > 40) {
+      if (Math.random() < 0.45) spawnWheelDust(true);
+      const offLbl = frame.region === 'sindhuli' ? 'SINDHULI OFF-ROAD! 🏔️' : frame.region === 'muglin' ? 'MUGLIN OFF-ROAD! 🪨' : 'SHOULDER RALLY! 💨';
+      addSkill(85 * dt, offLbl);
+    } else if (speedKmh > spec.maxSpeedKmh * 0.92) {
+      addSkill(80 * dt, 'TOP SPEED CRUISE! ⚡');
+    }
+
+    if (skillTimer > 0) {
+      skillTimer -= dt;
+      if (skillTimer <= 0) bankSkillChain();
+    }
+
+    odometerKm += (absSpeed * dt) / 1000;
+    score += absSpeed * dt * 0.8;
+
+    if (hornCooldown > 0) hornCooldown -= dt;
+    if (shakeTimer > 0) shakeTimer -= dt;
+
+    // === Critically-Damped Chase Camera + ZERO-LAG 3D Nepal RHD Cockpit First-Person View ===
+    // CRITICAL: Update playerRoot world matrix FIRST so playerBody.matrixWorld is NEVER 1 frame stale!
+    playerRoot.updateMatrixWorld(true);
+
+    const mode = CAM_MODES[camIndex];
+    const isCockpit = mode === 'COCKPIT';
+    cockpitGroup.visible = isCockpit && !spec.isBike;
+    if (activeVehicleMesh) activeVehicleMesh.visible = !isCockpit || spec.isBike;
+
+    if (isCockpit) {
+      if (spec.isBike) {
+        // Motorcycle Helmet First-Person View (leaning into turns over handlebars!)
+        const eyeOffset = _toP.set(0, 1.56 + suspY * 0.35, -0.34);
+        camera.position.copy(eyeOffset).applyMatrix4(playerBody.matrixWorld);
+        const lookLocal = _lookTarget.set(steerAngle * 4.0, 1.44 - bodyPitch * 1.8, -32);
+        lookLocal.applyMatrix4(playerBody.matrixWorld);
+        camera.lookAt(lookLocal);
+      } else {
+        if (steeringWheelMesh) {
+          steeringWheelMesh.rotation.z = -steerAngle * 3.4;
+        }
+        // Locked 0.000mm inside the 3D RHD driver's seat even at 250 km/h!
+        const eyeOffset = _toP.set(0.36 + bodyRoll * 0.18, 1.43 + suspY * 0.35, -0.20);
+        camera.position.copy(eyeOffset).applyMatrix4(playerBody.matrixWorld);
+        const lookLocal = _lookTarget.set(0.36 + steerAngle * 3.5, 1.33 - bodyPitch * 1.8, -32);
+        lookLocal.applyMatrix4(playerBody.matrixWorld);
+        camera.lookAt(lookLocal);
+      }
+
+      const cockpitFov = 64 + (speedKmh / 260) * 6 + (isNitro ? 2.5 : 0);
+      camera.fov += (cockpitFov - camera.fov) * (1 - Math.exp(-8 * dt));
+      camera.updateProjectionMatrix();
+    } else {
+      const targetFov = 61 + (speedKmh / 260) * 16 + (isNitro ? 6 : 0);
+      camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-7 * dt));
+      camera.updateProjectionMatrix();
+
+      const distMult = mode === 'FAR' ? 1.32 : 1.0;
+      _camTarget.copy(playerPos).addScaledVector(_fwd, -spec.camDist * distMult);
+      _camTarget.y += (spec.camHeight + 0.65) * distMult + suspY * 0.25;
+      _lookTarget.copy(playerPos).addScaledVector(_fwd, 26);
+      _lookTarget.y += 1.8;
+
+      if (shakeTimer > 0) {
+        _camTarget.x += (Math.random() - 0.5) * 0.2;
+        _camTarget.y += (Math.random() - 0.5) * 0.16;
+      }
+
+      const camSmooth = 1 - Math.exp(-10.5 * dt);
+      camera.position.lerp(_camTarget, camSmooth);
+      camera.lookAt(_lookTarget);
+    }
+
+    sunLight.position.set(playerPos.x + 65, playerPos.y + 85, playerPos.z - 100);
+    sunLight.target.position.copy(playerPos);
+
+    // === HUD Updates ===
+    hudScore.textContent = Math.floor(score).toLocaleString();
+    hudRupees.textContent = `Rs. ${rupees.toLocaleString()}`;
+    hudDist.textContent = `${odometerKm.toFixed(2)} km`;
+    hudSpeed.textContent = String(Math.round(speedKmh));
+    hudGear.textContent = String(currentGear);
+
+    // === Live Chowk Zone Pill & Active Quest Progress ===
+    const curChowk = getNearestChowk(frame.u);
+    const icon = frame.region === 'sindhuli' ? '🏔️' : frame.region === 'muglin' ? '🪨' : '🏙️';
+    zonePill.textContent = `${icon} ${curChowk.en} · ${curChowk.np}`;
+    document.querySelectorAll('.ft-btn').forEach((b) => b.classList.toggle('active', b.dataset.region === frame.region));
+
+    // Animate & check active Quest
+    beaconRing.rotation.z += dt * 2.2;
+    const q = QUESTS[activeQuestIdx % QUESTS.length];
+    if (q.type === 'goto') {
+      const target = getChowkById(q.targetChowk);
+      const distM = playerPos.distanceTo(target.worldPos);
+      questDescEl.textContent = `Drive to ${target.en} (${(distM / 1000).toFixed(2)} km)`;
+      questBarFill.style.width = `${Math.max(5, Math.min(100, (1 - distM / 900) * 100))}%`;
+      if (distM < 24) completeCurrentQuest();
+    } else if (q.type === 'speed') {
+      const target = getChowkById(q.targetChowk);
+      const distM = playerPos.distanceTo(target.worldPos);
+      const reqKmh = Math.round(spec.maxSpeedKmh * 0.75);
+      questDescEl.textContent = `Pass ${target.en} at ${reqKmh}+ km/h (${(distM / 1000).toFixed(2)} km)`;
+      questBarFill.style.width = `${Math.min(100, (speedKmh / reqKmh) * 100)}%`;
+      if (distM < 32 && speedKmh >= reqKmh) completeCurrentQuest();
+    } else if (q.type === 'drift') {
+      if (frame.region === q.targetRegion && isDrifting) {
+        questProgress += 160 * dt;
+      }
+      questDescEl.textContent = `Drift on Sindhuli BP Hwy: ${Math.round(questProgress)} / ${q.goal} pts`;
+      questBarFill.style.width = `${Math.min(100, (questProgress / q.goal) * 100)}%`;
+      if (questProgress >= q.goal) completeCurrentQuest();
+    }
+
+    if (isOffRoad) {
+      surfacePill.textContent = '🪨 OFF-ROAD DIRT';
+      surfacePill.classList.add('offroad');
+    } else if (isMuglinGravel) {
+      surfacePill.textContent = '⚠️ MUGLIN GRAVEL';
+      surfacePill.classList.add('offroad');
+    } else {
+      surfacePill.textContent = '🛣️ ASPHALT';
+      surfacePill.classList.remove('offroad');
+    }
+
+    tachArc.style.strokeDasharray = `${(rpmNorm * 348).toFixed(1)} 465`;
+    tachArc.style.stroke = rpmNorm > 0.85 ? '#f5b700' : spec.isEV ? '#38bdf8' : '#e11d48';
+    nitroArc.style.strokeDasharray = `${((nitro / 100) * 273).toFixed(1)} 365`;
+
+    if (skillPts > 0) {
+      skillLabelEl.textContent = skillLabel;
+      skillPointsEl.textContent = Math.round(skillPts).toLocaleString();
+      skillMultEl.textContent = skillMult.toFixed(1);
+      skillBarFill.style.width = `${Math.max(0, (skillTimer / 3.2) * 100)}%`;
+    }
+
+    drawMiniMap();
+    renderer.render(scene, camera);
+  }
+
+  animate();
+})();

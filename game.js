@@ -849,12 +849,12 @@
     mandalaPlaza.receiveShadow = true;
     scene.add(mandalaPlaza);
 
-    // Solid Flat Kathmandu Inner Valley City Ground (lets player free-roam anywhere inside Kathmandu!)
+    // Solid Flat Kathmandu Inner Valley City Ground (top at y = 0.40m — cleanly BELOW all roads at y >= 0.55m!)
     const ktmCityGround = new THREE.Mesh(
       new THREE.CylinderGeometry(315, 330, 0.5, 42),
       new THREE.MeshStandardMaterial({ color: 0x383d36, roughness: 0.94 })
     );
-    ktmCityGround.position.set(0, 0.6, 20);
+    ktmCityGround.position.set(0, 0.15, 20);
     ktmCityGround.receiveShadow = true;
     scene.add(ktmCityGround);
   }
@@ -2604,13 +2604,15 @@
       playerBody.position.set(0, 0, 0);
       playerBody.rotation.set(0, 0, 0);
 
-      const dist = selectedVehicle === 'tata' || selectedVehicle === 'tipper' ? 9.6 : 7.4;
+      const isBikeSel = CAR_SPECS[selectedVehicle] && CAR_SPECS[selectedVehicle].isBike;
+      const dist = isBikeSel ? 4.4 : selectedVehicle === 'tata' || selectedVehicle === 'tipper' ? 9.6 : 7.2;
+      const camH = isBikeSel ? 1.75 : 2.8;
       camera.position.set(
         playerPos.x + Math.sin(menuOrbitAngle) * dist,
-        playerPos.y + 2.8 + Math.sin(menuOrbitAngle * 0.7) * 0.3,
+        playerPos.y + camH + Math.sin(menuOrbitAngle * 0.7) * 0.2,
         playerPos.z + Math.cos(menuOrbitAngle) * dist
       );
-      camera.lookAt(playerPos.x, playerPos.y + 1.2, playerPos.z);
+      camera.lookAt(playerPos.x, playerPos.y + (isBikeSel ? 0.95 : 1.2), playerPos.z);
       sunLight.position.set(playerPos.x + 70, playerPos.y + 90, playerPos.z - 110);
       sunLight.target.position.copy(playerPos);
       renderer.render(scene, camera);
@@ -2635,7 +2637,7 @@
       const inKtm = Math.hypot(playerPos.x, playerPos.z - 20) < 310;
       const groundY = eh.dist < 7.5 && eh.frame ? eh.frame.pos.y + eh.road.yBias
         : Math.abs(_toP.subVectors(playerPos, nf.pos).dot(nf.right)) < SHOULDER_HALF_W + 2 ? nf.pos.y + 0.05
-        : inKtm ? 0.88 : nf.pos.y;
+        : inKtm ? 0.42 : nf.pos.y;
       playerPos.y += (groundY - playerPos.y) * (1 - Math.exp(-16 * dt));
 
       if (playerCharGroup) {
@@ -2853,7 +2855,7 @@
       const interpY = frame.pos.y + (nextFrame.pos.y - frame.pos.y) * tProj;
       targetY = interpY + (isOffRoad ? -0.04 : 0.05);
     } else if (inKtmValley) {
-      targetY = 0.88; // Flat Kathmandu Valley free-roam ground!
+      targetY = 0.42; // Flat Kathmandu Valley free-roam ground!
     } else {
       targetY = frame.pos.y - 0.05;
     }

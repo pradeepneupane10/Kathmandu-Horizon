@@ -1028,12 +1028,12 @@
   }
 
   let loadedAssets = 0;
-  const TOTAL_ASSETS = 29;
+  const TOTAL_ASSETS = 33;
 
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=5`,
+        `${url}?v=6`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1228,8 +1228,9 @@
     hudMaxSpeed.textContent = `MAX ${spec.maxSpeedKmh}`;
   }
 
-  // === GTA On-Foot Character, Parked Vehicles, Fighting NPCs & Bullets ===
+  // === GTA On-Foot Character, Parked Vehicles, 4 Tactical Nepali NPC Classes & Bullets ===
   let playerCharTemplate = null;
+  const npcTemplates = {}; // { vanguard, scout, heavy, police }
   let playerCharGroup = null;
   let playerCharLimbs = { legL: null, legR: null, armL: null, armR: null, weapon: null };
   let playerMode = 'driving'; // 'driving' | 'onfoot'
@@ -1256,7 +1257,12 @@
   }
 
   function spawnNPCs() {
-    if (!playerCharTemplate) return;
+    const classes = [
+      { key: 'vanguard', hp: 140, speed: 5.0, hostile: true,  isPolice: false },
+      { key: 'scout',    hp: 85,  speed: 8.2, hostile: false, isPolice: false },
+      { key: 'heavy',    hp: 200, speed: 3.6, hostile: true,  isPolice: false },
+      { key: 'police',   hp: 130, speed: 5.8, hostile: true,  isPolice: true  },
+    ];
     const spots = [
       [15, 1.2, 95], [28, 1.2, 125], [-10, 1.2, 118], // Maitighar Mandala
       [-18, 1.3, 18], [5, 1.4, -10], [22, 1.4, -22],  // Dharahara & Durbar Marg
@@ -1267,27 +1273,24 @@
       [55, 2.0, -270], [-165, 2.0, -190],             // Maharajgunj & Balaju
     ];
     spots.forEach(([x, y, z], idx) => {
-      const mesh = playerCharTemplate.clone(true);
-      const hostile = idx % 2 === 1;
-      // Give rival fighting NPCs distinct crimson jackets!
-      if (hostile) {
-        mesh.traverse((o) => {
-          if (o.isMesh && o.material && o.material.name === 'CharJacket') {
-            o.material = o.material.clone();
-            o.material.color.setHex(0xb91c1c);
-          }
-        });
-      }
+      const cls = classes[idx % classes.length];
+      const tpl = npcTemplates[cls.key] || playerCharTemplate;
+      if (!tpl) return;
+      const mesh = tpl.clone(true);
       mesh.position.set(x, y, z);
       scene.add(mesh);
       npcs.push({
+        role: cls.key,
+        maxHp: cls.hp,
+        chaseSpeed: cls.speed,
+        isPolice: cls.isPolice,
         mesh,
         limbs: extractLimbs(mesh),
         pos: new THREE.Vector3(x, y, z),
         homePos: new THREE.Vector3(x, y, z),
         heading: Math.random() * Math.PI * 2,
-        hp: 100,
-        hostile,
+        hp: cls.hp,
+        hostile: cls.hostile,
         aggro: false,
         fleeing: false,
         fireCd: 0.8 + Math.random(),
@@ -1495,6 +1498,7 @@
         newari, modern, temple, roadSeg, treeTpl, bouddhaTpl, airportTpl,
         shivaTpl, lakesideTpl, boatTpl, fishtailTpl, dharaharaTpl, mandalaTpl,
         kalankiTpl, pashupatiTpl, swayambhuTpl, patanTpl, charTpl,
+        vanguardTpl, scoutTpl, heavyTpl, policeTpl,
         tata, tipper, scorpio, micro, plaid, cyber,
         fz, pulsar220, bullet, duke390, mt15,
       ] = await Promise.all([
@@ -1516,6 +1520,10 @@
         loadGLB('assets/swayambhu_temple.glb'),
         loadGLB('assets/patan_durbar.glb'),
         loadGLB('assets/nepali_character.glb'),
+        loadGLB('assets/npc_vanguard.glb'),
+        loadGLB('assets/npc_scout.glb'),
+        loadGLB('assets/npc_heavy.glb'),
+        loadGLB('assets/npc_police.glb'),
         loadGLB('assets/tata_truck.glb'),
         loadGLB('assets/tipper_truck.glb'),
         loadGLB('assets/scorpio_suv.glb'),
@@ -1530,6 +1538,10 @@
       ]);
 
       playerCharTemplate = charTpl;
+      npcTemplates.vanguard = vanguardTpl;
+      npcTemplates.scout = scoutTpl;
+      npcTemplates.heavy = heavyTpl;
+      npcTemplates.police = policeTpl;
       playerCharGroup = charTpl.clone(true);
       playerCharLimbs = extractLimbs(playerCharGroup);
       playerCharGroup.visible = false;
@@ -2548,12 +2560,15 @@
       const distToP = npc.pos.distanceTo(playerPos);
       let moveSpd = 2.0;
 
-      if (npc.aggro && state === 'playing' && distToP < 55) {
-        // Rival NPC faces player, chases, and fires back!
+      // Tactical Nepal Police automatically aggro when Wanted Stars > 0!
+      if (npc.isPolice && wantedLevel > 0 && distToP < 55) npc.aggro = true;
+
+      if (npc.aggro && state === 'playing' && distToP < 58) {
+        // Rival / Police NPC faces player, chases at class speed, and fires back!
         const toPx = playerPos.x - npc.pos.x;
         const toPz = playerPos.z - npc.pos.z;
         npc.heading = Math.atan2(-toPx, -toPz);
-        moveSpd = distToP > 11 ? 5.2 : 0.0;
+        moveSpd = distToP > 11 ? (npc.chaseSpeed || 5.2) : 0.0;
         npc.fireCd -= dt;
         if (npc.fireCd <= 0 && distToP < 36 && playerMode === 'onfoot') {
           npc.fireCd = 1.15 + Math.random() * 0.6;

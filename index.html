@@ -11,6 +11,15 @@
     <div id="canvas-mount"></div>
     <div id="nitro-vignette"></div>
 
+    <!-- AAA Asset Loading Bar -->
+    <div id="loading-overlay">
+      <div class="loading-box">
+        <div class="loading-title">KATHMANDU <span>HORIZON</span></div>
+        <div id="loading-status" class="loading-sub">LOADING NEPAL WORLD ASSETS (0 / 22)</div>
+        <div class="loading-track"><div id="loading-fill"></div></div>
+      </div>
+    </div>
+
     <!-- River / Gorge Recovery Banner -->
     <div id="fall-banner" class="hidden">
       <div class="fall-title">TRISHULI GORGE RECOVERY</div>
@@ -73,6 +82,7 @@
           <button id="btn-garage-hud" class="hud-btn" title="Garage (V)">GARAGE</button>
           <button id="btn-cam" class="hud-btn" title="Camera (C)">CHASE</button>
           <button id="btn-time" class="hud-btn" title="Time of Day (T)">SUNSET</button>
+          <button id="btn-weather" class="hud-btn" title="Weather (R)">CLEAR</button>
           <button id="btn-joy-toggle" class="hud-btn" title="Toggle Analog Joystick">JOYSTICK</button>
           <button id="btn-mute" class="hud-btn icon-only" title="Audio (M)">SFX</button>
         </div>
@@ -163,11 +173,20 @@
       <div class="garage-dock">
         <div class="dock-header">
           <div class="spawn-row">
-            <span class="dock-label">START LOCATION</span>
+            <span class="dock-label">START</span>
             <button class="spawn-opt active" data-region="kathmandu">KATHMANDU</button>
-            <button class="spawn-opt" data-region="sindhuli">SINDHULI BP HWY</button>
-            <button class="spawn-opt" data-region="muglin">MUGLIN CLIFF</button>
-            <button class="spawn-opt" data-region="pokhara">POKHARA · PUMDIKOT</button>
+            <button class="spawn-opt" data-region="sindhuli">SINDHULI</button>
+            <button class="spawn-opt" data-region="muglin">MUGLIN</button>
+            <button class="spawn-opt" data-region="pokhara">POKHARA</button>
+            <span class="dock-label paint-lbl">PAINT</span>
+            <div class="paint-swatches">
+              <button class="swatch active" data-paint="default" title="Factory Paint" style="background:linear-gradient(135deg,#fff,#475569)"></button>
+              <button class="swatch" data-paint="0xc20a18" title="Nepal Crimson" style="background:#c20a18"></button>
+              <button class="swatch" data-paint="0x11151f" title="Obsidian Black" style="background:#11151f"></button>
+              <button class="swatch" data-paint="0xf1f5f9" title="Himalayan Pearl" style="background:#f1f5f9"></button>
+              <button class="swatch" data-paint="0xeab308" title="Saffron Gold" style="background:#eab308"></button>
+              <button class="swatch" data-paint="0x0284c7" title="Phewa Cyan" style="background:#0284c7"></button>
+            </div>
           </div>
           <button id="btn-start" class="launch-btn">DRIVE</button>
         </div>

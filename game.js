@@ -40,8 +40,12 @@
   const btnGarageHud = document.getElementById('btn-garage-hud');
   const btnCam = document.getElementById('btn-cam');
   const btnTime = document.getElementById('btn-time');
+  const btnWeather = document.getElementById('btn-weather');
   const btnJoyToggle = document.getElementById('btn-joy-toggle');
   const btnMute = document.getElementById('btn-mute');
+  const loadingOverlay = document.getElementById('loading-overlay');
+  const loadingStatus = document.getElementById('loading-status');
+  const loadingFill = document.getElementById('loading-fill');
 
   // Auto-enable analog joystick & pedals on any touch-capable phone/tablet or <= 1100px screen
   const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 1100;
@@ -780,11 +784,15 @@
     0.04
   );
 
-  // 4. Solid Right Embankment / Muglin Rocky Cliff Wall (Flat ground in Kathmandu, Cliff in Muglin!)
+  // 4. Solid Right Embankment / Muglin Rocky Cliff Wall / Flat Pokhara Lakeside Ground!
   buildBand(
     () => SHOULDER_HALF_W, (f) => f.pos.y - 0.05,
     (f) => (f.region === 'muglin' ? 44 : 56),
-    (f) => (f.region === 'muglin' ? f.pos.y + 32 : f.region === 'kathmandu' ? f.pos.y - 0.15 : -14.5),
+    (f) => (
+      f.region === 'muglin' ? f.pos.y + 32 :
+      (f.region === 'kathmandu' || (f.region === 'pokhara' && f.pos.y < 6.0)) ? f.pos.y - 0.14 :
+      -14.5
+    ),
     new THREE.MeshStandardMaterial({ color: 0x564a3e, roughness: 0.94, flatShading: true }),
     0.04
   );
@@ -898,10 +906,49 @@
     return root;
   }
 
+  let loadedAssets = 0;
+  const TOTAL_ASSETS = 22;
+
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
-      gltfLoader.load(url, (gltf) => resolve(prepGLB(gltf.scene)), undefined, reject);
+      gltfLoader.load(
+        url,
+        (gltf) => {
+          loadedAssets++;
+          if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
+          if (loadingFill) loadingFill.style.width = `${Math.round((loadedAssets / TOTAL_ASSETS) * 100)}%`;
+          resolve(prepGLB(gltf.scene));
+        },
+        undefined,
+        reject
+      );
     });
+  }
+
+  // === 3D Monsoon Rain Particle System ===
+  let isRaining = false;
+  const RAIN_COUNT = 550;
+  const rainPositions = new Float32Array(RAIN_COUNT * 3);
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    rainPositions[i * 3] = (Math.random() - 0.5) * 65;
+    rainPositions[i * 3 + 1] = Math.random() * 28;
+    rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 65;
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+  const rainMat = new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.22, transparent: true, opacity: 0.65 });
+  const rainSystem = new THREE.Points(rainGeo, rainMat);
+  rainSystem.visible = false;
+  scene.add(rainSystem);
+
+  function toggleWeather() {
+    isRaining = !isRaining;
+    rainSystem.visible = isRaining;
+    if (btnWeather) btnWeather.textContent = isRaining ? 'MONSOON' : 'CLEAR';
+    if (scene.fog) scene.fog.density = isRaining ? 0.0032 : currentTimeKey === 'night' ? 0.0022 : 0.0017;
+    if (state === 'playing') {
+      showQuip(isRaining ? 'MONSOON RAIN — WET ROAD GRIP' : 'CLEAR HIMALAYAN SKIES', '#38bdf8');
+    }
   }
 
   // Player Rig
@@ -1019,6 +1066,18 @@
 
   let activeVehicleMesh = null;
   let playerWheelMeshes = [];
+  let customPaintHex = null;
+
+  function applyCustomPaintToMesh(mesh, hex) {
+    if (!mesh || hex === null) return;
+    const paintMats = ['TeslaUltraRed', 'StainlessSteel', 'ScorpioObsidian', 'HiacePearl', 'TataOrangeRed', 'TipperYellow', 'BikeTank'];
+    mesh.traverse((obj) => {
+      if (obj.isMesh && obj.material && paintMats.includes(obj.material.name)) {
+        obj.material = obj.material.clone();
+        obj.material.color.setHex(hex);
+      }
+    });
+  }
 
   function mountPlayerVehicle(key) {
     selectedVehicle = key;
@@ -1028,6 +1087,7 @@
     const tpl = vehicleTemplates[key];
     if (!tpl) return;
     activeVehicleMesh = tpl.clone(true);
+    if (customPaintHex !== null) applyCustomPaintToMesh(activeVehicleMesh, customPaintHex);
     playerBody.add(activeVehicleMesh);
 
     const spec = CAR_SPECS[key];
@@ -1037,7 +1097,7 @@
       f.position.z = zBack;
       f.position.x = spec.isBike ? 0.21 : idx === 0 ? -0.5 : 0.5;
     });
-    cockpitHoodMat.color.setHex(HOOD_COLORS[key] || 0x222222);
+    cockpitHoodMat.color.setHex(customPaintHex !== null ? customPaintHex : (HOOD_COLORS[key] || 0x222222));
 
     activeVehicleMesh.traverse((obj) => {
       if (obj.isMesh && (obj.name.includes('_Tire') || obj.name.includes('_Rim') || obj.name.includes('_Hub'))) {
@@ -1154,15 +1214,27 @@
       airport.rotation.y = Math.atan2(af.tangent.x, af.tangent.z);
       scene.add(airport);
 
-      // 3. Iconic PUMDIKOT LORD SHIVA STATUE overlooking Pokhara & Phewa Lake!
+      // 3. Iconic PUMDIKOT LORD SHIVA STATUE on a Solid 3D Hilltop Plateau overlooking Pokhara & Phewa Lake!
       const pChowk = getChowkById('pumdikot');
       const pIdx = Math.floor(pChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
       const pf = roadFrames[pIdx];
+      const shivaPos = pf.pos.clone().addScaledVector(pf.right, 26);
+
+      // Solid rocky hillside summit plateau directly beneath Lord Shiva Statue (no overhanging base!)
+      const plateauH = shivaPos.y + 16;
+      const pumdikotHill = new THREE.Mesh(
+        new THREE.CylinderGeometry(18.5, 42, plateauH, 14),
+        new THREE.MeshStandardMaterial({ color: 0x3d4d34, roughness: 0.94, flatShading: true })
+      );
+      pumdikotHill.position.set(shivaPos.x, shivaPos.y - plateauH / 2 + 1.0, shivaPos.z);
+      pumdikotHill.receiveShadow = true;
+      scene.add(pumdikotHill);
+
       const shiva = shivaTpl.clone(true);
-      shiva.position.copy(pf.pos).addScaledVector(pf.right, 26);
+      shiva.position.copy(shivaPos);
       shiva.position.y += 1.0;
       shiva.scale.set(1.35, 1.35, 1.35);
-      shiva.rotation.y = Math.atan2(-pf.right.x, -pf.right.z); // Faces the road & Phewa Lake!
+      shiva.rotation.y = Math.atan2(-pf.right.x, -pf.right.z);
       scene.add(shiva);
 
       // 4. Iconic Machhapuchhre (Fishtail Mountain) towering behind Phewa Lake!
@@ -1265,7 +1337,11 @@
 
       mountPlayerVehicle(selectedVehicle);
       spawnAITraffic();
-      console.log('All 22 Blender GLB assets (Kathmandu + Pokhara + Pumdikot Shiva + 11 vehicles) loaded cleanly.');
+      if (loadingOverlay) {
+        loadingOverlay.classList.add('fade-out');
+        setTimeout(() => loadingOverlay.remove(), 450);
+      }
+      console.log('All 22 Blender GLB assets loaded cleanly.');
     } catch (err) {
       console.error('Error loading Blender GLB assets:', err);
     }
@@ -1301,6 +1377,7 @@
   let isFalling = false;
   let fallTimer = 0;
   let splashed = false;
+  let fallWaterY = RIVER_LEVEL_Y;
   const fallVel = new THREE.Vector3();
   const fallSpin = new THREE.Vector3();
   const fallCamPos = new THREE.Vector3();
@@ -1423,6 +1500,7 @@
     isFalling = true;
     fallTimer = 0;
     splashed = false;
+    fallWaterY = region === 'pokhara' ? PHEWA_LEVEL_Y : RIVER_LEVEL_Y;
     cockpitGroup.visible = false;
     if (activeVehicleMesh) activeVehicleMesh.visible = true;
     breakSkillChain();
@@ -1445,14 +1523,14 @@
     fallBanner.classList.remove('hidden');
   }
 
-  function spawnWaterSplash(pos) {
+  function spawnWaterSplash(pos, waterY = RIVER_LEVEL_Y) {
     window.horizonAudio.playSplash();
     for (let i = 0; i < 36; i++) {
       const m = new THREE.Mesh(
         new THREE.SphereGeometry(0.45 + Math.random() * 0.85, 6, 6),
         new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xe0f7ff : 0x7dd3fc, transparent: true, opacity: 0.85 })
       );
-      m.position.set(pos.x + (Math.random() - 0.5) * 3, RIVER_LEVEL_Y + 0.5, pos.z + (Math.random() - 0.5) * 3);
+      m.position.set(pos.x + (Math.random() - 0.5) * 3, waterY + 0.4, pos.z + (Math.random() - 0.5) * 3);
       scene.add(m);
       particles.push({
         mesh: m,
@@ -1571,6 +1649,7 @@
       const order = ['sunset', 'night', 'dawn'];
       applyTimeOfDay(order[(order.indexOf(currentTimeKey) + 1) % order.length]);
     }
+    if (k === 'r') toggleWeather();
     if (k === 'm') {
       const muted = window.horizonAudio.toggleMute();
       btnMute.textContent = muted ? 'MUTE' : 'SFX';
@@ -1677,6 +1756,17 @@
   document.querySelectorAll('.time-opt').forEach((opt) => {
     opt.addEventListener('click', () => applyTimeOfDay(opt.dataset.time));
   });
+
+  document.querySelectorAll('.swatch').forEach((sw) => {
+    sw.addEventListener('click', () => {
+      document.querySelectorAll('.swatch').forEach((s) => s.classList.remove('active'));
+      sw.classList.add('active');
+      customPaintHex = sw.dataset.paint === 'default' ? null : parseInt(sw.dataset.paint, 16);
+      mountPlayerVehicle(selectedVehicle);
+    });
+  });
+
+  if (btnWeather) btnWeather.addEventListener('click', toggleWeather);
 
   btnStart.addEventListener('click', enterOpenWorld);
   btnGarageHud.addEventListener('click', openGarage);
@@ -1851,6 +1941,39 @@
       for (const w of ai.wheels) w.rotation.x -= wheelSpin;
     }
 
+    // AI-to-AI Chain Collisions (knocked AI cars can shunt other AI traffic!)
+    for (let i = 0; i < aiTraffic.length; i++) {
+      const a = aiTraffic[i];
+      if (a.stunTimer <= 0) continue;
+      for (let j = 0; j < aiTraffic.length; j++) {
+        if (i === j) continue;
+        const b = aiTraffic[j];
+        const d = a.mesh.position.distanceTo(b.mesh.position);
+        const minD = a.radius + b.radius;
+        if (d < minD && d > 0.01 && b.hitCooldown <= 0) {
+          b.hitCooldown = 0.4;
+          const nx = (b.mesh.position.x - a.mesh.position.x) / d;
+          const nz = (b.mesh.position.z - a.mesh.position.z) / d;
+          b.knockVx += nx * 12;
+          b.knockVz += nz * 12;
+          b.knockYawVel += (Math.random() - 0.5) * 4.5;
+          b.knockRollVel += 3.2;
+          b.stunTimer = 1.4;
+        }
+      }
+    }
+
+    // Update 3D Monsoon Rain Streaks around active camera
+    if (isRaining) {
+      rainSystem.position.set(camera.position.x, Math.max(0, camera.position.y - 8), camera.position.z);
+      const posArr = rainGeo.attributes.position.array;
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        posArr[i * 3 + 1] -= 34 * dt;
+        if (posArr[i * 3 + 1] < -2) posArr[i * 3 + 1] = 26;
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+    }
+
     // Update Particles (dust & river splash)
     particles = particles.filter((p) => {
       p.life -= dt;
@@ -1899,16 +2022,16 @@
       playerBody.rotation.y += fallSpin.y * dt;
       playerBody.rotation.z += fallSpin.z * dt;
 
-      if (!splashed && playerPos.y <= RIVER_LEVEL_Y + 0.4) {
+      if (!splashed && playerPos.y <= fallWaterY + 0.4) {
         splashed = true;
-        spawnWaterSplash(playerPos);
+        spawnWaterSplash(playerPos, fallWaterY);
         fallVel.multiplyScalar(0.18);
         fallSpin.multiplyScalar(0.2);
       }
 
       if (splashed) {
-        // Bob gently in Trishuli River while sinking slightly
-        playerPos.y = Math.max(RIVER_LEVEL_Y - 1.4, playerPos.y - 0.8 * dt);
+        // Bob gently in Phewa Lake / Trishuli / Sunkoshi River
+        playerPos.y = Math.max(fallWaterY - 1.2, playerPos.y - 0.8 * dt);
         playerRoot.position.y = playerPos.y;
       }
 
@@ -2025,7 +2148,8 @@
     steerAngle += (targetSteer - steerAngle) * (1 - Math.exp(-(steerInput !== 0 ? 7.5 : 10.5) * dt));
 
     const isDrifting = keys.drift && absSpeed > 11 && (Math.abs(steerInput) > 0 || Math.abs(lateralVel) > 2.2);
-    const surfaceGripMult = isOffRoad ? spec.offroadGrip : isMuglinGravel ? 0.88 : 1.0;
+    const wetGripMult = isRaining ? 0.82 : 1.0;
+    const surfaceGripMult = (isOffRoad ? spec.offroadGrip : isMuglinGravel ? 0.88 : 1.0) * wetGripMult;
     const activeGrip = (isDrifting ? spec.driftGrip : spec.grip) * surfaceGripMult;
 
     const speedTurnScale = Math.min(1, absSpeed / 6.5) * Math.sign(forwardVel || 1);

@@ -394,14 +394,14 @@
   // === KATHMANDU -> MUGLIN -> POKHARA LAKESIDE -> PUMDIKOT SHIVA -> SINDHULI
   // =========================================================================
   const controlPts = [
-    // KATHMANDU RING ROAD (Koteshwor -> Airport -> Bouddha -> Maharajgunj -> Balaju -> Swayambhu -> Kalanki)
-    new THREE.Vector3(230, 0.5, 220),    // Koteshwor Chowk (SE)
-    new THREE.Vector3(295, 1.0, 55),     // Tinkune / Tribhuvan Intl Airport (E)
-    new THREE.Vector3(260, 1.5, -155),   // Chabahil / Bouddha Stupa (NE)
-    new THREE.Vector3(65, 2.0, -285),    // Maharajgunj Chowk (N)
-    new THREE.Vector3(-175, 2.0, -200),  // Balaju / Samakhusi (NW)
-    new THREE.Vector3(-305, 2.5, -15),   // Swayambhu Chowk (W)
-    new THREE.Vector3(-275, 2.0, 170),   // Kalanki Chowk (SW)
+    // KATHMANDU RING ROAD (Flat valley floor y = 0.46m — ZERO floating buildings!)
+    new THREE.Vector3(230, 0.46, 220),    // Koteshwor Chowk (SE)
+    new THREE.Vector3(295, 0.46, 55),     // Tinkune / Tribhuvan Intl Airport (E)
+    new THREE.Vector3(260, 0.46, -155),   // Chabahil / Bouddha Stupa (NE)
+    new THREE.Vector3(65, 0.46, -285),    // Maharajgunj Chowk (N)
+    new THREE.Vector3(-175, 0.46, -200),  // Balaju / Samakhusi (NW)
+    new THREE.Vector3(-305, 0.46, -15),   // Swayambhu Chowk (W)
+    new THREE.Vector3(-275, 0.46, 170),   // Kalanki Chowk (SW)
 
     // PRITHVI HIGHWAY — MUGLIN CLIFFSIDE & TRISHULI RIVER
     new THREE.Vector3(-420, 6.0, 275),   // Thankot / Muglin Gorge Entry
@@ -412,14 +412,14 @@
     new THREE.Vector3(-360, 2.0, 650),   // Phewa Lakeside Curve (Boats + Machhapuchhre view!)
     new THREE.Vector3(-185, 14.0, 600),  // Pumdikot Hilly Switchback Climb
     new THREE.Vector3(-45, 25.0, 515),   // Pumdikot Summit (Lord Shiva Statue!)
-    new THREE.Vector3(145, 7.0, 415),    // Descent to Satdobato / Lalitpur
+    new THREE.Vector3(145, 2.5, 415),    // Descent to Satdobato / Lalitpur
 
     // BP HIGHWAY — SINDHULI SMOOTH MOUNTAIN CURVES + SUNKOSHI RIVER VIEW
     new THREE.Vector3(365, 9.0, 435),    // Suryabinayak Climb
     new THREE.Vector3(545, 16.5, 365),   // Sindhuli River Valley Curve 1
     new THREE.Vector3(620, 22.0, 210),   // Sindhuli Summit Sweep
     new THREE.Vector3(495, 13.0, 145),   // Smooth Descent to Jadibuti
-    new THREE.Vector3(365, 5.0, 225),    // Jadibuti -> Koteshwor Merge
+    new THREE.Vector3(365, 4.5, 225),    // Jadibuti -> Koteshwor Merge
   ];
 
   const roadCurve = new THREE.CatmullRomCurve3(controlPts, true, 'catmullrom', 0.45);
@@ -759,38 +759,38 @@
     {
       name: 'NEW BANESHWOR · ARANIKO BLVD',
       np: 'नयाँ बानेश्वर · मैतीघर',
-      yBias: 0.09,
+      yBias: 0.08,
       pts: [
-        new THREE.Vector3(-275, 1.8, 170),  // Kalanki Junction
-        new THREE.Vector3(-125, 1.3, 132),  // Tripureshwor
-        new THREE.Vector3(10, 1.2, 115),    // Maitighar Mandala Roundabout
-        new THREE.Vector3(132, 1.0, 165),   // New Baneshwor
-        new THREE.Vector3(230, 0.5, 220),   // Koteshwor Junction
+        new THREE.Vector3(-275, 0.46, 170),  // Kalanki Junction
+        new THREE.Vector3(-125, 0.46, 132),  // Tripureshwor
+        new THREE.Vector3(10, 0.46, 115),    // Maitighar Mandala Roundabout
+        new THREE.Vector3(132, 0.46, 165),   // New Baneshwor
+        new THREE.Vector3(230, 0.46, 220),   // Koteshwor Junction
       ],
     },
     {
       name: 'DURBAR MARG · ROYAL AVENUE',
       np: 'दरबारमार्ग · धरहरा',
-      yBias: 0.13,
+      yBias: 0.11,
       pts: [
-        new THREE.Vector3(65, 2.0, -285),   // Maharajgunj Junction
-        new THREE.Vector3(38, 1.6, -140),   // Lazimpat
-        new THREE.Vector3(15, 1.4, -15),    // Durbar Marg / Ratnapark
-        new THREE.Vector3(10, 1.2, 115),    // Maitighar Mandala Roundabout
-        new THREE.Vector3(78, 1.6, 255),    // Patan / Pulchowk
-        new THREE.Vector3(165, 2.5, 375),   // Satdobato Junction
+        new THREE.Vector3(65, 0.46, -285),   // Maharajgunj Junction
+        new THREE.Vector3(38, 0.46, -140),   // Lazimpat
+        new THREE.Vector3(15, 0.46, -15),    // Durbar Marg / Ratnapark
+        new THREE.Vector3(10, 0.46, 115),    // Maitighar Mandala Roundabout
+        new THREE.Vector3(78, 0.46, 255),    // Patan / Pulchowk
+        new THREE.Vector3(165, 2.2, 375),    // Satdobato Junction
       ],
     },
     {
       name: 'THAMEL · BOUDDHA CROSSWAY',
       np: 'ठमेल · चाबहिल मार्ग',
-      yBias: 0.17,
+      yBias: 0.14,
       pts: [
-        new THREE.Vector3(-305, 2.5, -15),  // Swayambhu Junction
-        new THREE.Vector3(-145, 1.6, -32),  // Thamel
-        new THREE.Vector3(15, 1.4, -15),    // Durbar Marg Crossroads
-        new THREE.Vector3(145, 1.4, -82),   // Gaushala / Pashupati
-        new THREE.Vector3(260, 1.5, -155),  // Chabahil / Bouddha Junction
+        new THREE.Vector3(-305, 0.46, -15),  // Swayambhu Junction
+        new THREE.Vector3(-145, 0.46, -32),  // Thamel
+        new THREE.Vector3(15, 0.46, -15),    // Durbar Marg Crossroads
+        new THREE.Vector3(145, 0.46, -82),   // Gaushala / Pashupati
+        new THREE.Vector3(260, 0.46, -155),  // Chabahil / Bouddha Junction
       ],
     },
   ];
@@ -840,18 +840,18 @@
       extraRoads.push({ name: def.name, np: def.np, yBias: def.yBias, frames });
     }
 
-    // Wide paved roundabout plaza around Maitighar Mandala (10, 1.2, 115)
+    // Wide paved roundabout plaza around Maitighar Mandala (10, 0.48, 115)
     const mandalaPlaza = new THREE.Mesh(
-      new THREE.CylinderGeometry(24, 24, 0.25, 36),
+      new THREE.CylinderGeometry(24, 24, 0.18, 36),
       sharedAsphaltMat
     );
-    mandalaPlaza.position.set(10, 1.15, 115);
+    mandalaPlaza.position.set(10, 0.48, 115);
     mandalaPlaza.receiveShadow = true;
     scene.add(mandalaPlaza);
 
-    // Solid Flat Kathmandu Inner Valley City Ground (top at y = 0.40m — cleanly BELOW all roads at y >= 0.55m!)
+    // Solid Flat Kathmandu Inner Valley City Ground (top at y = 0.40m — flush under all roads & buildings!)
     const ktmCityGround = new THREE.Mesh(
-      new THREE.CylinderGeometry(315, 330, 0.5, 42),
+      new THREE.CylinderGeometry(355, 375, 0.5, 48),
       new THREE.MeshStandardMaterial({ color: 0x383d36, roughness: 0.94 })
     );
     ktmCityGround.position.set(0, 0.15, 20);
@@ -1033,7 +1033,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=6`,
+        `${url}?v=7`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1264,13 +1264,13 @@
       { key: 'police',   hp: 130, speed: 5.8, hostile: true,  isPolice: true  },
     ];
     const spots = [
-      [15, 1.2, 95], [28, 1.2, 125], [-10, 1.2, 118], // Maitighar Mandala
-      [-18, 1.3, 18], [5, 1.4, -10], [22, 1.4, -22],  // Dharahara & Durbar Marg
-      [125, 1.0, 155], [218, 0.5, 208],               // Baneshwor & Koteshwor
-      [-262, 2.0, 162], [-290, 2.5, -10],             // Kalanki & Swayambhu
-      [250, 1.5, -145], [155, 2.5, 362],              // Bouddha & Patan/Satdobato
-      [-532, 2.0, 560], [-52, 25.0, 515],             // Pokhara Lakeside & Pumdikot
-      [55, 2.0, -270], [-165, 2.0, -190],             // Maharajgunj & Balaju
+      [15, 0.46, 95], [28, 0.46, 125], [-10, 0.46, 118], // Maitighar Mandala
+      [-18, 0.46, 18], [5, 0.46, -10], [22, 0.46, -22],  // Dharahara & Durbar Marg
+      [125, 0.46, 155], [218, 0.46, 208],                // Baneshwor & Koteshwor
+      [-262, 0.46, 162], [-290, 0.46, -10],              // Kalanki & Swayambhu
+      [250, 0.46, -145], [155, 2.2, 362],                // Bouddha & Patan/Satdobato
+      [-532, 2.0, 560], [-52, 25.0, 515],                // Pokhara Lakeside & Pumdikot
+      [55, 0.46, -270], [-165, 0.46, -190],              // Maharajgunj & Balaju
     ];
     spots.forEach(([x, y, z], idx) => {
       const cls = classes[idx % classes.length];
@@ -1335,17 +1335,35 @@
     return best;
   }
 
+  // Hide/show the seated motorcycle rider meshes so parked bikes are EMPTY (no ghost rider!)
+  const RIDER_PREFIXES = [
+    'Rider', 'Collar', 'Backpack', 'FlagPatch', 'Neck', 'Head', 'Hair',
+    'RetroHelmet', 'AeroHelmet', 'HelmetChin', 'AeroVisor', 'Spoiler',
+    'Goggle', 'Muffler', 'UA_', 'FA_', 'Glv_', 'Th_', 'Sh_', 'Bt_',
+  ];
+  function setBikeRiderVisible(mesh, visible) {
+    if (!mesh) return;
+    mesh.traverse((o) => {
+      if (o.isMesh && RIDER_PREFIXES.some((p) => o.name.startsWith(p))) {
+        o.visible = visible;
+      }
+    });
+  }
+
   function toggleExitEnterVehicle() {
     if (state !== 'playing' || isFalling) return;
 
     if (playerMode === 'driving') {
-      // Exit current vehicle & leave it parked in the world!
+      // Exit current vehicle & leave it EMPTY and parked in the world!
       const tpl = vehicleTemplates[selectedVehicle];
       if (tpl) {
         const parkedMesh = tpl.clone(true);
         if (customPaintHex !== null) applyCustomPaintToMesh(parkedMesh, customPaintHex);
+        if (CAR_SPECS[selectedVehicle].isBike) {
+          setBikeRiderVisible(parkedMesh, false); // Empty bike when you step off!
+        }
         parkedMesh.position.copy(playerPos);
-        parkedMesh.rotation.set(0, heading, 0);
+        parkedMesh.rotation.set(0, heading, CAR_SPECS[selectedVehicle].isBike ? 0.14 : 0); // Kickstand lean!
         scene.add(parkedMesh);
         parkedVehicles.push({
           key: selectedVehicle,
@@ -1620,16 +1638,16 @@
         phewaBoats.push({ mesh: boat, phase: b * 0.9, baseY: PHEWA_LEVEL_Y + 0.05 });
       }
 
-      // 6. Central Kathmandu Landmarks: Maitighar Mandala Roundabout & 46m Dharahara Tower!
+      // 6. Central Kathmandu Landmarks: Maitighar Mandala & 46m Dharahara Tower (grounded cleanly at y=0.38!)
       const mandala = mandalaTpl.clone(true);
-      mandala.position.set(10, 1.25, 115);
+      mandala.position.set(10, 0.42, 115);
       scene.add(mandala);
 
       const dharahara = dharaharaTpl.clone(true);
-      dharahara.position.set(-28, 1.15, 22);
+      dharahara.position.set(-28, 0.36, 22);
       scene.add(dharahara);
 
-      // Populate Inner City Cross-Boulevards with Nepali Buildings & Trees (clear of intersections!)
+      // Populate Inner City Cross-Boulevards with Nepali Buildings & Trees (grounded flush at y=0.36, clear of junctions!)
       const junctions = [
         new THREE.Vector3(10, 0, 115),   // Maitighar
         new THREE.Vector3(15, 0, -15),   // Durbar Marg
@@ -1638,18 +1656,28 @@
       for (const r of extraRoads) {
         for (let i = 10; i < r.frames.length - 10; i += 8) {
           const f = r.frames[i];
-          if (junctions.some((j) => Math.hypot(f.pos.x - j.x, f.pos.z - j.z) < 42)) continue;
+          if (junctions.some((j) => Math.hypot(f.pos.x - j.x, f.pos.z - j.z) < 44)) continue;
           const angleY = Math.atan2(f.tangent.x, f.tangent.z);
           [-1, 1].forEach((side) => {
-            const bp = f.pos.clone().addScaledVector(f.right, side * 16.5);
-            if (junctions.some((j) => Math.hypot(bp.x - j.x, bp.z - j.z) < 34)) return;
+            const bp = f.pos.clone().addScaledVector(f.right, side * 16.8);
+            if (junctions.some((j) => Math.hypot(bp.x - j.x, bp.z - j.z) < 36)) return;
             const bldg = (i + (side > 0 ? 1 : 0)) % 3 === 0 ? treeTpl.clone(true) : i % 2 === 0 ? newari.clone(true) : modern.clone(true);
-            bldg.position.set(bp.x, f.pos.y - 0.1, bp.z);
+            bldg.position.set(bp.x, 0.36, bp.z); // Flush on valley ground — ZERO floating!
             bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
             scene.add(bldg);
           });
         }
       }
+
+      // Cross-road ring junction points where we omit curbs/poles so every turn is wide open!
+      const ringJunctions = [
+        new THREE.Vector3(230, 0, 220),   // Koteshwor
+        new THREE.Vector3(-275, 0, 170),  // Kalanki
+        new THREE.Vector3(65, 0, -285),   // Maharajgunj
+        new THREE.Vector3(165, 0, 375),   // Satdobato
+        new THREE.Vector3(-305, 0, -15),  // Swayambhu
+        new THREE.Vector3(260, 0, -155),  // Chabahil
+      ];
 
       // Place Kathmandu, Pokhara Lakeside, Pumdikot, Sindhuli & Muglin Scenery!
       for (let i = 0; i < ROAD_SAMPLES; i += 3) {
@@ -1657,15 +1685,19 @@
         const angleY = Math.atan2(f.tangent.x, f.tangent.z);
 
         if (f.region === 'kathmandu') {
-          const seg = roadSeg.clone(true);
-          seg.position.copy(f.pos);
-          seg.rotation.y = angleY;
-          scene.add(seg);
+          const nearJunction = ringJunctions.some((j) => Math.hypot(f.pos.x - j.x, f.pos.z - j.z) < 26);
+          if (!nearJunction) {
+            const seg = roadSeg.clone(true);
+            seg.position.set(f.pos.x, f.pos.y - 0.02, f.pos.z);
+            seg.rotation.y = angleY;
+            scene.add(seg);
+          }
 
           const nearBouddha = Math.abs(f.u - bChowk.u) < 0.025;
           const nearAirport = Math.abs(f.u - aChowk.u) < 0.03;
 
           [-1, 1].forEach((side) => {
+            if (nearJunction) return;
             if (side === 1 && (nearBouddha || nearAirport)) return;
             const roll = (i + (side === 1 ? 4 : 0)) % 9;
             let bldg;
@@ -1681,7 +1713,7 @@
               distOut = 18.2;
             }
             const bp = f.pos.clone().addScaledVector(f.right, side * distOut);
-            bldg.position.copy(bp);
+            bldg.position.set(bp.x, Math.min(f.pos.y - 0.1, 0.36), bp.z); // Flush grounded!
             bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
             scene.add(bldg);
           });
@@ -1738,9 +1770,9 @@
       kalankiFlyover.rotation.y = Math.atan2(kf.tangent.x, kf.tangent.z);
       scene.add(kalankiFlyover);
 
-      // Pashupatinath Temple beside Gaushala / Pashupati (between Airport & Chabahil!)
+      // Pashupatinath Temple beside Gaushala / Pashupati (grounded flush at y=0.36!)
       const pashu = pashupatiTpl.clone(true);
-      pashu.position.set(222, 1.0, -45);
+      pashu.position.set(222, 0.36, -45);
       pashu.scale.set(1.25, 1.25, 1.25);
       scene.add(pashu);
 
@@ -1749,6 +1781,7 @@
       const swf = roadFrames[Math.floor(swChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
       const swayambhu = swayambhuTpl.clone(true);
       swayambhu.position.copy(swf.pos).addScaledVector(swf.right, 38);
+      swayambhu.position.y = 0.36;
       swayambhu.scale.set(1.25, 1.25, 1.25);
       scene.add(swayambhu);
 

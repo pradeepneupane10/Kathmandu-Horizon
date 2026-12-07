@@ -16,6 +16,13 @@
   const hudDist = document.getElementById('hud-dist');
   const zonePill = document.getElementById('zone-pill');
   const surfacePill = document.getElementById('surface-pill');
+  const hpPill = document.getElementById('hp-pill');
+  const wantedStarsEl = document.getElementById('wanted-stars');
+  const crosshairEl = document.getElementById('crosshair');
+  const interactPromptEl = document.getElementById('interact-prompt');
+  const btnExitEnter = document.getElementById('btn-exit-enter');
+  const btnFire = document.getElementById('btn-fire');
+  const joyLabelEl = document.getElementById('joystick-label');
   const questTitleEl = document.getElementById('quest-title');
   const questDescEl = document.getElementById('quest-desc');
   const questRewardEl = document.getElementById('quest-reward');
@@ -1034,7 +1041,7 @@
   }
 
   let loadedAssets = 0;
-  const TOTAL_ASSETS = 24;
+  const TOTAL_ASSETS = 29;
 
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
@@ -1234,7 +1241,224 @@
     hudMaxSpeed.textContent = `MAX ${spec.maxSpeedKmh}`;
   }
 
-  // AI Traffic — NEPAL LEFT-HAND TRAFFIC (LHT) with Smooth Wheel Spin!
+  // === GTA On-Foot Character, Parked Vehicles, Fighting NPCs & Bullets ===
+  let playerCharTemplate = null;
+  let playerCharGroup = null;
+  let playerCharLimbs = { legL: null, legR: null, armL: null, armR: null, weapon: null };
+  let playerMode = 'driving'; // 'driving' | 'onfoot'
+  let playerHP = 100;
+  let wantedLevel = 0;
+  let fireCooldown = 0;
+  let walkCycle = 0;
+  let joyThrottle = 0; // Mobile joystick vertical axis for on-foot walking!
+
+  const parkedVehicles = []; // { key, mesh, pos, heading, radius, customPaint }
+  const npcs = [];           // { mesh, limbs, pos, heading, hp, hostile, aggro, fireCd, walkPhase, homePos, deadTimer }
+  const bullets = [];        // { mesh, pos, vel, fromPlayer, life }
+
+  function extractLimbs(root) {
+    const limbs = { legL: null, legR: null, armL: null, armR: null, weapon: null };
+    root.traverse((o) => {
+      if (o.name === 'LegL') limbs.legL = o;
+      else if (o.name === 'LegR') limbs.legR = o;
+      else if (o.name === 'ArmL') limbs.armL = o;
+      else if (o.name === 'ArmR') limbs.armR = o;
+      else if (o.name === 'WeaponMesh') limbs.weapon = o;
+    });
+    return limbs;
+  }
+
+  function spawnNPCs() {
+    if (!playerCharTemplate) return;
+    const spots = [
+      [15, 1.2, 95], [28, 1.2, 125], [-10, 1.2, 118], // Maitighar Mandala
+      [-18, 1.3, 18], [5, 1.4, -10], [22, 1.4, -22],  // Dharahara & Durbar Marg
+      [125, 1.0, 155], [218, 0.5, 208],               // Baneshwor & Koteshwor
+      [-262, 2.0, 162], [-290, 2.5, -10],             // Kalanki & Swayambhu
+      [250, 1.5, -145], [155, 2.5, 362],              // Bouddha & Patan/Satdobato
+      [-532, 2.0, 560], [-52, 25.0, 515],             // Pokhara Lakeside & Pumdikot
+      [55, 2.0, -270], [-165, 2.0, -190],             // Maharajgunj & Balaju
+    ];
+    spots.forEach(([x, y, z], idx) => {
+      const mesh = playerCharTemplate.clone(true);
+      const hostile = idx % 2 === 1;
+      // Give rival fighting NPCs distinct crimson jackets!
+      if (hostile) {
+        mesh.traverse((o) => {
+          if (o.isMesh && o.material && o.material.name === 'CharJacket') {
+            o.material = o.material.clone();
+            o.material.color.setHex(0xb91c1c);
+          }
+        });
+      }
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      npcs.push({
+        mesh,
+        limbs: extractLimbs(mesh),
+        pos: new THREE.Vector3(x, y, z),
+        homePos: new THREE.Vector3(x, y, z),
+        heading: Math.random() * Math.PI * 2,
+        hp: 100,
+        hostile,
+        aggro: false,
+        fleeing: false,
+        fireCd: 0.8 + Math.random(),
+        walkPhase: Math.random() * 6,
+        deadTimer: 0,
+      });
+    });
+  }
+
+  function updateWantedHUD() {
+    if (wantedLevel > 0) {
+      wantedStarsEl.textContent = '★'.repeat(Math.min(5, wantedLevel));
+      wantedStarsEl.classList.remove('hidden');
+    } else {
+      wantedStarsEl.classList.add('hidden');
+    }
+    if (hpPill) {
+      hpPill.textContent = `HP ${Math.max(0, Math.round(playerHP))}`;
+      hpPill.style.color = playerHP < 35 ? '#fb7185' : '#86efac';
+    }
+  }
+
+  function findNearbyVehicle(pos, maxDist = 7.0) {
+    let best = null;
+    let bestD = maxDist;
+    for (let i = 0; i < parkedVehicles.length; i++) {
+      const pv = parkedVehicles[i];
+      const d = pos.distanceTo(pv.pos);
+      if (d < bestD) {
+        bestD = d;
+        best = { source: 'parked', idx: i, key: pv.key, pos: pv.pos, heading: pv.heading, paint: pv.customPaint };
+      }
+    }
+    for (let i = 0; i < aiTraffic.length; i++) {
+      const ai = aiTraffic[i];
+      const d = pos.distanceTo(ai.mesh.position);
+      if (d < bestD) {
+        bestD = d;
+        best = { source: 'ai', idx: i, key: ai.key, pos: ai.mesh.position.clone(), heading: ai.mesh.rotation.y, paint: null };
+      }
+    }
+    return best;
+  }
+
+  function toggleExitEnterVehicle() {
+    if (state !== 'playing' || isFalling) return;
+
+    if (playerMode === 'driving') {
+      // Exit current vehicle & leave it parked in the world!
+      const tpl = vehicleTemplates[selectedVehicle];
+      if (tpl) {
+        const parkedMesh = tpl.clone(true);
+        if (customPaintHex !== null) applyCustomPaintToMesh(parkedMesh, customPaintHex);
+        parkedMesh.position.copy(playerPos);
+        parkedMesh.rotation.set(0, heading, 0);
+        scene.add(parkedMesh);
+        parkedVehicles.push({
+          key: selectedVehicle,
+          mesh: parkedMesh,
+          pos: playerPos.clone(),
+          heading,
+          radius: CAR_SPECS[selectedVehicle].radius,
+          customPaint: customPaintHex,
+        });
+        if (parkedVehicles.length > 8) {
+          const old = parkedVehicles.shift();
+          scene.remove(old.mesh);
+        }
+      }
+
+      // Step out to the right of the vehicle
+      const rightStep = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+      playerPos.addScaledVector(rightStep, CAR_SPECS[selectedVehicle].radius + 1.1);
+      forwardVel = 0;
+      lateralVel = 0;
+      playerMode = 'onfoot';
+
+      playerRoot.visible = false;
+      cockpitGroup.visible = false;
+      if (playerCharGroup) {
+        playerCharGroup.visible = true;
+        playerCharGroup.position.copy(playerPos);
+        playerCharGroup.rotation.y = heading;
+      }
+      window.horizonAudio.stopEngine();
+      tachometer.classList.add('hidden');
+      crosshairEl.classList.remove('hidden');
+      if (btnExitEnter) btnExitEnter.textContent = 'ENTER';
+      if (btnFire) btnFire.classList.remove('hidden');
+      if (joyLabelEl) joyLabelEl.textContent = 'MOVE';
+      showQuip('ON FOOT — [F] ENTER ANY CAR · CLICK/FIRE TO SHOOT', '#fde047');
+    } else {
+      // On Foot -> Enter nearest parked or AI vehicle!
+      const near = findNearbyVehicle(playerPos, 7.5);
+      if (!near) {
+        showQuip('WALK CLOSER TO ANY VEHICLE TO ENTER', '#fca5a5');
+        return;
+      }
+      if (near.source === 'parked') {
+        const pv = parkedVehicles.splice(near.idx, 1)[0];
+        scene.remove(pv.mesh);
+      } else if (near.source === 'ai') {
+        // Jack the AI vehicle & relocate the AI slot far away!
+        const ai = aiTraffic[near.idx];
+        ai.u = (ai.u + 0.35) % 1;
+        ai.knockX = 0; ai.knockZ = 0; ai.stunTimer = 0;
+        wantedLevel = Math.min(5, wantedLevel + 1);
+        updateWantedHUD();
+      }
+
+      customPaintHex = near.paint;
+      mountPlayerVehicle(near.key);
+      playerPos.copy(near.pos);
+      heading = near.heading;
+      forwardVel = 0;
+      lateralVel = 0;
+      playerMode = 'driving';
+
+      playerRoot.visible = true;
+      if (playerCharGroup) playerCharGroup.visible = false;
+      window.horizonAudio.startEngine();
+      window.horizonAudio.playHorn(CAR_SPECS[near.key].audioType);
+      tachometer.classList.remove('hidden');
+      crosshairEl.classList.add('hidden');
+      interactPromptEl.classList.add('hidden');
+      if (btnExitEnter) btnExitEnter.textContent = 'EXIT';
+      if (btnFire) btnFire.classList.add('hidden');
+      if (joyLabelEl) joyLabelEl.textContent = 'STEER';
+      showQuip(`BOARDED ${CAR_SPECS[near.key].name.toUpperCase()}`, '#4ade80');
+    }
+  }
+
+  function firePlayerGun() {
+    if (state !== 'playing' || playerMode !== 'onfoot' || fireCooldown > 0) return;
+    fireCooldown = 0.24;
+    window.horizonAudio.playGunshot();
+
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir).normalize();
+    const startPos = playerPos.clone().add(new THREE.Vector3(0, 1.38, 0)).addScaledVector(dir, 0.7);
+
+    const bMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    bMesh.position.copy(startPos);
+    scene.add(bMesh);
+    bullets.push({ mesh: bMesh, pos: startPos, vel: dir.multiplyScalar(95), fromPlayer: true, life: 1.4 });
+
+    // Alert nearby NPCs: rivals aggro & fight back, peaceful pedestrians flee!
+    for (const npc of npcs) {
+      if (npc.deadTimer > 0) continue;
+      if (npc.pos.distanceTo(playerPos) < 42) {
+        if (npc.hostile) npc.aggro = true;
+        else npc.fleeing = true;
+      }
+    }
+  }
   const aiTraffic = [];
   const phewaBoats = [];
 
@@ -1283,6 +1507,7 @@
       const [
         newari, modern, temple, roadSeg, treeTpl, bouddhaTpl, airportTpl,
         shivaTpl, lakesideTpl, boatTpl, fishtailTpl, dharaharaTpl, mandalaTpl,
+        kalankiTpl, pashupatiTpl, swayambhuTpl, patanTpl, charTpl,
         tata, tipper, scorpio, micro, plaid, cyber,
         fz, pulsar220, bullet, duke390, mt15,
       ] = await Promise.all([
@@ -1299,6 +1524,11 @@
         loadGLB('assets/machhapuchhre_peak.glb'),
         loadGLB('assets/dharahara_tower.glb'),
         loadGLB('assets/maitighar_mandala.glb'),
+        loadGLB('assets/kalanki_flyover.glb'),
+        loadGLB('assets/pashupatinath_temple.glb'),
+        loadGLB('assets/swayambhu_temple.glb'),
+        loadGLB('assets/patan_durbar.glb'),
+        loadGLB('assets/nepali_character.glb'),
         loadGLB('assets/tata_truck.glb'),
         loadGLB('assets/tipper_truck.glb'),
         loadGLB('assets/scorpio_suv.glb'),
@@ -1311,6 +1541,12 @@
         loadGLB('assets/bike_duke390.glb'),
         loadGLB('assets/bike_mt15.glb'),
       ]);
+
+      playerCharTemplate = charTpl;
+      playerCharGroup = charTpl.clone(true);
+      playerCharLimbs = extractLimbs(playerCharGroup);
+      playerCharGroup.visible = false;
+      scene.add(playerCharGroup);
 
       vehicleTemplates.tata = tata;
       vehicleTemplates.tipper = tipper;
@@ -1495,8 +1731,39 @@
         }
       }
 
+      // 7. Kalanki Chowk Flyover / Underpass + Pashupatinath + Swayambhunath + Patan Durbar!
+      const kChowk = getChowkById('kalanki');
+      const kf = roadFrames[Math.floor(kChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
+      const kalankiFlyover = kalankiTpl.clone(true);
+      kalankiFlyover.position.copy(kf.pos);
+      kalankiFlyover.rotation.y = Math.atan2(kf.tangent.x, kf.tangent.z);
+      scene.add(kalankiFlyover);
+
+      // Pashupatinath Temple beside Gaushala / Pashupati (between Airport & Chabahil!)
+      const pashu = pashupatiTpl.clone(true);
+      pashu.position.set(222, 1.0, -45);
+      pashu.scale.set(1.25, 1.25, 1.25);
+      scene.add(pashu);
+
+      // Swayambhunath (Monkey Temple) Hilltop Stupa beside Swayambhu Chowk!
+      const swChowk = getChowkById('swayambhu');
+      const swf = roadFrames[Math.floor(swChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
+      const swayambhu = swayambhuTpl.clone(true);
+      swayambhu.position.copy(swf.pos).addScaledVector(swf.right, 38);
+      swayambhu.scale.set(1.25, 1.25, 1.25);
+      scene.add(swayambhu);
+
+      // Patan Durbar Square / Krishna Mandir on Lalitpur / Satdobato Ring Road!
+      const stChowk = getChowkById('satdobato');
+      const stf = roadFrames[Math.floor(stChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
+      const patan = patanTpl.clone(true);
+      patan.position.copy(stf.pos).addScaledVector(stf.right, -32);
+      patan.scale.set(1.2, 1.2, 1.2);
+      scene.add(patan);
+
       mountPlayerVehicle(selectedVehicle);
       spawnAITraffic();
+      spawnNPCs();
       if (loadingOverlay) {
         loadingOverlay.classList.add('fade-out');
         setTimeout(() => loadingOverlay.remove(), 450);
@@ -1772,6 +2039,14 @@
 
   function openGarage() {
     state = 'menu';
+    playerMode = 'driving';
+    playerRoot.visible = true;
+    if (playerCharGroup) playerCharGroup.visible = false;
+    crosshairEl.classList.add('hidden');
+    interactPromptEl.classList.add('hidden');
+    if (btnExitEnter) btnExitEnter.textContent = 'EXIT';
+    if (btnFire) btnFire.classList.add('hidden');
+    if (joyLabelEl) joyLabelEl.textContent = 'STEER';
     isFalling = false;
     fallBanner.classList.add('hidden');
     bankSkillChain();
@@ -1815,11 +2090,22 @@
       btnMute.textContent = muted ? 'MUTE' : 'SFX';
     }
     if (k === 'v' && state === 'playing') openGarage();
+    if (k === 'f' && state === 'playing') toggleExitEnterVehicle();
+    if (k === 'e' && state === 'playing' && playerMode === 'onfoot') firePlayerGun();
     if (k === '1' && state === 'playing') teleportToRegion('kathmandu');
     if (k === '2' && state === 'playing') teleportToRegion('sindhuli');
     if (k === '3' && state === 'playing') teleportToRegion('muglin');
     if (k === '4' && state === 'playing') teleportToRegion('pokhara');
   });
+
+  // Left-click on 3D canvas shoots when on foot!
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && state === 'playing' && playerMode === 'onfoot') {
+      firePlayerGun();
+    }
+  });
+  if (btnExitEnter) btnExitEnter.addEventListener('click', toggleExitEnterVehicle);
+  if (btnFire) btnFire.addEventListener('pointerdown', (e) => { e.preventDefault(); firePlayerGun(); });
 
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
@@ -1863,12 +2149,15 @@
     if (joyKnob) joyKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
 
     const rawX = kx / JOY_MAX_R;
+    const rawY = -ky / JOY_MAX_R;
     joySteer = Math.abs(rawX) < 0.06 ? 0 : Math.max(-1, Math.min(1, rawX));
+    joyThrottle = Math.abs(rawY) < 0.12 ? 0 : Math.max(-1, Math.min(1, rawY));
   }
 
   function resetJoystick() {
     joyPointerId = null;
     joySteer = 0;
+    joyThrottle = 0;
     if (joyKnob) {
       joyKnob.style.transform = 'translate(0px, 0px)';
       joyKnob.classList.remove('active');
@@ -2174,6 +2463,143 @@
       return true;
     });
 
+    // === GTA NPCs (Roaming, Fleeing & Fighting Back!) + 3D Bullet Physics ===
+    if (fireCooldown > 0) fireCooldown -= dt;
+    if (state === 'playing' && playerHP < 100 && wantedLevel === 0) {
+      playerHP = Math.min(100, playerHP + 4 * dt);
+      updateWantedHUD();
+    }
+
+    // Update 3D Bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.life -= dt;
+      b.pos.addScaledVector(b.vel, dt);
+      b.mesh.position.copy(b.pos);
+
+      let hit = false;
+      if (b.fromPlayer) {
+        for (const npc of npcs) {
+          if (npc.deadTimer > 0) continue;
+          const dx = b.pos.x - npc.pos.x;
+          const dy = b.pos.y - (npc.pos.y + 1.0);
+          const dz = b.pos.z - npc.pos.z;
+          if (dx * dx + dy * dy + dz * dz < 1.35) {
+            hit = true;
+            npc.hp -= 38;
+            if (npc.hostile) npc.aggro = true;
+            else npc.fleeing = true;
+            // Impact spark burst
+            for (let s = 0; s < 6; s++) {
+              const sm = new THREE.Mesh(new THREE.SphereGeometry(0.12, 4, 4), new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 }));
+              sm.position.copy(b.pos);
+              scene.add(sm);
+              particles.push({ mesh: sm, vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 4, vz: (Math.random() - 0.5) * 6, grav: -12, life: 0.35 });
+            }
+            if (npc.hp <= 0) {
+              npc.deadTimer = 7.0;
+              npc.mesh.rotation.x = Math.PI / 2;
+              npc.mesh.position.y = npc.pos.y + 0.2;
+              rupees += 500;
+              score += 500;
+              wantedLevel = Math.min(5, wantedLevel + 1);
+              updateWantedHUD();
+              showQuip('NPC KNOCKED OUT · +Rs. 500', '#fb7185');
+            }
+            break;
+          }
+        }
+      } else if (state === 'playing' && playerMode === 'onfoot') {
+        const dx = b.pos.x - playerPos.x;
+        const dz = b.pos.z - playerPos.z;
+        if (dx * dx + dz * dz < 1.1 && Math.abs(b.pos.y - (playerPos.y + 1.0)) < 1.2) {
+          hit = true;
+          playerHP = Math.max(0, playerHP - 12);
+          shakeTimer = 0.16;
+          updateWantedHUD();
+          if (playerHP <= 0) {
+            // Clean GTA Hospital / Maitighar Recovery — zero soft-lock!
+            playerHP = 100;
+            wantedLevel = 0;
+            updateWantedHUD();
+            for (const n of npcs) n.aggro = false;
+            playerPos.set(10, 1.2, 115);
+            showQuip('WASTED — RECOVERED AT MAITIGHAR', '#fb7185');
+          }
+        }
+      }
+
+      if (hit || b.life <= 0) {
+        scene.remove(b.mesh);
+        bullets.splice(i, 1);
+      }
+    }
+
+    // Update Roaming & Fighting NPCs
+    for (const npc of npcs) {
+      if (npc.deadTimer > 0) {
+        npc.deadTimer -= dt;
+        if (npc.deadTimer <= 0) {
+          npc.hp = 100;
+          npc.aggro = false;
+          npc.fleeing = false;
+          npc.pos.copy(npc.homePos);
+          npc.mesh.rotation.x = 0;
+          npc.mesh.position.copy(npc.pos);
+        }
+        continue;
+      }
+
+      const distToP = npc.pos.distanceTo(playerPos);
+      let moveSpd = 2.0;
+
+      if (npc.aggro && state === 'playing' && distToP < 55) {
+        // Rival NPC faces player, chases, and fires back!
+        const toPx = playerPos.x - npc.pos.x;
+        const toPz = playerPos.z - npc.pos.z;
+        npc.heading = Math.atan2(-toPx, -toPz);
+        moveSpd = distToP > 11 ? 5.2 : 0.0;
+        npc.fireCd -= dt;
+        if (npc.fireCd <= 0 && distToP < 36 && playerMode === 'onfoot') {
+          npc.fireCd = 1.15 + Math.random() * 0.6;
+          window.horizonAudio.playGunshot();
+          const aim = new THREE.Vector3(toPx, (playerPos.y + 1.1) - (npc.pos.y + 1.3), toPz).normalize();
+          const start = npc.pos.clone().add(new THREE.Vector3(0, 1.35, 0)).addScaledVector(aim, 0.7);
+          const bm = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+          bm.position.copy(start);
+          scene.add(bm);
+          bullets.push({ mesh: bm, pos: start, vel: aim.multiplyScalar(52), fromPlayer: false, life: 1.3 });
+        }
+      } else if (npc.fleeing && distToP < 48) {
+        const awayX = npc.pos.x - playerPos.x;
+        const awayZ = npc.pos.z - playerPos.z;
+        npc.heading = Math.atan2(-awayX, -awayZ);
+        moveSpd = 6.0;
+      } else {
+        npc.aggro = false;
+        npc.fleeing = false;
+        if (npc.pos.distanceTo(npc.homePos) > 18) {
+          npc.heading = Math.atan2(-(npc.homePos.x - npc.pos.x), -(npc.homePos.z - npc.pos.z));
+        } else if (Math.random() < 0.01) {
+          npc.heading += (Math.random() - 0.5) * 1.4;
+        }
+      }
+
+      if (moveSpd > 0.1) {
+        npc.pos.x += -Math.sin(npc.heading) * moveSpd * dt;
+        npc.pos.z += -Math.cos(npc.heading) * moveSpd * dt;
+        npc.walkPhase += moveSpd * dt * 2.2;
+      }
+      npc.mesh.position.copy(npc.pos);
+      npc.mesh.rotation.y = npc.heading;
+      const swing = moveSpd > 0.1 ? Math.sin(npc.walkPhase) * 0.45 : 0;
+      if (npc.limbs.legL) npc.limbs.legL.rotation.x = swing;
+      if (npc.limbs.legR) npc.limbs.legR.rotation.x = -swing;
+      if (npc.limbs.armL) npc.limbs.armL.rotation.x = -swing * 0.7;
+      if (npc.limbs.armR) npc.limbs.armR.rotation.x = npc.aggro ? -1.45 : swing * 0.7;
+      if (npc.limbs.weapon) npc.limbs.weapon.visible = npc.hostile;
+    }
+
     if (state !== 'playing') {
       cockpitGroup.visible = false;
       if (activeVehicleMesh) activeVehicleMesh.visible = true;
@@ -2192,6 +2618,70 @@
       camera.lookAt(playerPos.x, playerPos.y + 1.2, playerPos.z);
       sunLight.position.set(playerPos.x + 70, playerPos.y + 90, playerPos.z - 110);
       sunLight.target.position.copy(playerPos);
+      renderer.render(scene, camera);
+      return;
+    }
+
+    // === GTA ON-FOOT WALKING, SHOOTING & VEHICLE-BOARDING MODE ===
+    if (playerMode === 'onfoot') {
+      const turnInput = Math.abs(joySteer) > 0.05 ? joySteer : ((keys.right ? 1 : 0) - (keys.left ? 1 : 0));
+      const moveInput = Math.abs(joyThrottle) > 0.1 ? joyThrottle : ((keys.gas ? 1 : 0) - (keys.brake ? 1 : 0));
+      const isSprint = keys.nitro;
+
+      heading -= turnInput * 2.5 * dt;
+      const walkSpeed = (isSprint ? 11.5 : 6.8) * moveInput;
+      _fwd.set(-Math.sin(heading), 0, -Math.cos(heading));
+      playerPos.addScaledVector(_fwd, walkSpeed * dt);
+
+      // Keep smooth ground height on any road or valley floor
+      nearestIdx = findNearestFrame(playerPos, nearestIdx);
+      const nf = roadFrames[nearestIdx];
+      const eh = queryExtraRoads(playerPos);
+      const inKtm = Math.hypot(playerPos.x, playerPos.z - 20) < 310;
+      const groundY = eh.dist < 7.5 && eh.frame ? eh.frame.pos.y + eh.road.yBias
+        : Math.abs(_toP.subVectors(playerPos, nf.pos).dot(nf.right)) < SHOULDER_HALF_W + 2 ? nf.pos.y + 0.05
+        : inKtm ? 0.88 : nf.pos.y;
+      playerPos.y += (groundY - playerPos.y) * (1 - Math.exp(-16 * dt));
+
+      if (playerCharGroup) {
+        playerCharGroup.position.copy(playerPos);
+        playerCharGroup.rotation.y = heading;
+        if (Math.abs(walkSpeed) > 0.3) walkCycle += Math.abs(walkSpeed) * dt * 1.9;
+        const sw = Math.abs(walkSpeed) > 0.3 ? Math.sin(walkCycle) * 0.55 : 0;
+        if (playerCharLimbs.legL) playerCharLimbs.legL.rotation.x = sw;
+        if (playerCharLimbs.legR) playerCharLimbs.legR.rotation.x = -sw;
+        if (playerCharLimbs.armL) playerCharLimbs.armL.rotation.x = -sw * 0.7;
+        if (playerCharLimbs.armR) playerCharLimbs.armR.rotation.x = -1.35; // Aiming pistol forward!
+      }
+
+      // Show "[F] ENTER <VEHICLE>" prompt when standing near any parked or passing vehicle!
+      const nearVeh = findNearbyVehicle(playerPos, 7.5);
+      if (nearVeh) {
+        interactPromptEl.textContent = `PRESS [F] / ENTER — ${CAR_SPECS[nearVeh.key].name.toUpperCase()}`;
+        interactPromptEl.classList.remove('hidden');
+      } else {
+        interactPromptEl.classList.add('hidden');
+      }
+
+      // GTA Over-the-Shoulder Third-Person Camera!
+      _right.set(Math.cos(heading), 0, -Math.sin(heading));
+      _camTarget.copy(playerPos).addScaledVector(_fwd, -4.4).addScaledVector(_right, 0.75);
+      _camTarget.y += 2.25;
+      _lookTarget.copy(playerPos).addScaledVector(_fwd, 24).addScaledVector(_right, 0.35);
+      _lookTarget.y += 1.5;
+
+      camera.fov += (65 - camera.fov) * (1 - Math.exp(-8 * dt));
+      camera.updateProjectionMatrix();
+      camera.position.lerp(_camTarget, 1 - Math.exp(-12 * dt));
+      camera.lookAt(_lookTarget);
+
+      sunLight.position.set(playerPos.x + 65, playerPos.y + 85, playerPos.z - 100);
+      sunLight.target.position.copy(playerPos);
+
+      hudScore.textContent = Math.floor(score).toLocaleString();
+      hudRupees.textContent = `Rs. ${rupees.toLocaleString()}`;
+      surfacePill.textContent = 'ON FOOT';
+      drawMiniMap();
       renderer.render(scene, camera);
       return;
     }

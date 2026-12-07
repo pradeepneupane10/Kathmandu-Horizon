@@ -15,7 +15,7 @@
     <div id="loading-overlay">
       <div class="loading-box">
         <div class="loading-title">KATHMANDU <span>HORIZON</span></div>
-        <div id="loading-status" class="loading-sub">LOADING NEPAL WORLD ASSETS (0 / 24)</div>
+        <div id="loading-status" class="loading-sub">LOADING NEPAL WORLD ASSETS (0 / 29)</div>
         <div class="loading-track"><div id="loading-fill"></div></div>
       </div>
     </div>
@@ -87,6 +87,8 @@
           <button id="btn-mute" class="hud-btn icon-only" title="Audio (M)">SFX</button>
         </div>
         <div class="status-pills-row">
+          <span id="wanted-stars" class="wanted-stars hidden">★</span>
+          <span id="hp-pill" class="hp-pill">HP 100</span>
           <span class="lht-pill">LHT · NEPAL</span>
           <span id="surface-pill" class="surface-pill">ASPHALT</span>
         </div>
@@ -119,21 +121,27 @@
       </div>
     </div>
 
+    <!-- GTA On-Foot Crosshair & Interact Prompt -->
+    <div id="crosshair" class="hidden"></div>
+    <div id="interact-prompt" class="hidden">PRESS [F] TO ENTER VEHICLE</div>
+
     <!-- Floating Telemetry Notifications -->
     <div id="quip-layer"></div>
 
-    <!-- Pro Mobile Controls: Analog Steering Joystick (Left) + Translucent Racing Pedals (Right) -->
+    <!-- Pro Mobile Controls: Analog Joystick (Left) + Racing Pedals / GTA Combat Buttons (Right) -->
     <div id="mobile-controls" class="hidden">
       <div id="joystick-zone" class="joystick-zone" aria-label="Analog Steering Joystick">
         <div class="joystick-base">
           <div class="joystick-ring"></div>
           <div id="joystick-knob" class="joystick-knob"></div>
         </div>
-        <div class="joystick-label">STEER</div>
+        <div id="joystick-label" class="joystick-label">STEER</div>
       </div>
 
       <div class="pedal-cluster">
         <div class="pedal-aux-row">
+          <button id="btn-exit-enter" class="aux-btn exit-btn" aria-label="Exit or Enter Vehicle">EXIT</button>
+          <button id="btn-fire" class="aux-btn fire-btn hidden" aria-label="Fire Weapon">FIRE</button>
           <button id="btn-drift" class="aux-btn" aria-label="Handbrake Drift">DRIFT</button>
           <button id="btn-nitro" class="aux-btn boost-btn" aria-label="Nitro Boost">BOOST</button>
         </div>

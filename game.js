@@ -2351,19 +2351,20 @@
       const speedMult = ai.stunTimer > 0 ? 0.18 : 1.0;
       ai.u = (ai.u + ai.speedU * speedMult * dt + 1) % 1;
 
-      // Integrate knockback physics (damped spring back to lane after impact!)
+      // Integrate knockback physics (damped spring back to lane — only when clear of player!)
       ai.knockX += ai.knockVx * dt;
       ai.knockZ += ai.knockVz * dt;
-      ai.knockVx *= Math.exp(-3.4 * dt);
-      ai.knockVz *= Math.exp(-3.4 * dt);
-      if (ai.stunTimer <= 0.4) {
+      ai.knockVx *= Math.exp(-3.6 * dt);
+      ai.knockVz *= Math.exp(-3.6 * dt);
+      const distToPlayerNow = Math.hypot(ai.mesh.position.x - playerPos.x, ai.mesh.position.z - playerPos.z);
+      if (ai.stunTimer <= 0.3 && distToPlayerNow > ai.radius + 4.5) {
         ai.knockX *= Math.exp(-1.8 * dt);
         ai.knockZ *= Math.exp(-1.8 * dt);
       }
 
       ai.knockYaw += ai.knockYawVel * dt;
-      ai.knockYawVel *= Math.exp(-3.2 * dt);
-      if (ai.stunTimer <= 0.5) ai.knockYaw *= Math.exp(-2.2 * dt);
+      ai.knockYawVel *= Math.exp(-3.4 * dt);
+      if (ai.stunTimer <= 0.4) ai.knockYaw *= Math.exp(-2.4 * dt);
 
       ai.knockRollVel += (-38 * ai.knockRoll - 5.5 * ai.knockRollVel) * dt;
       ai.knockRoll += ai.knockRollVel * dt;
@@ -2399,24 +2400,33 @@
       for (const w of ai.wheels) w.rotation.x -= wheelSpin;
     }
 
-    // AI-to-AI Chain Collisions (knocked AI cars can shunt other AI traffic!)
+    // AI-to-AI Same-Lane Spacing (no ghosting through slower trucks!) + Chain Collisions
     for (let i = 0; i < aiTraffic.length; i++) {
       const a = aiTraffic[i];
-      if (a.stunTimer <= 0) continue;
-      for (let j = 0; j < aiTraffic.length; j++) {
-        if (i === j) continue;
+      for (let j = i + 1; j < aiTraffic.length; j++) {
         const b = aiTraffic[j];
-        const d = a.mesh.position.distanceTo(b.mesh.position);
-        const minD = a.radius + b.radius;
-        if (d < minD && d > 0.01 && b.hitCooldown <= 0) {
-          b.hitCooldown = 0.4;
-          const nx = (b.mesh.position.x - a.mesh.position.x) / d;
-          const nz = (b.mesh.position.z - a.mesh.position.z) / d;
-          b.knockVx += nx * 12;
-          b.knockVz += nz * 12;
-          b.knockYawVel += (Math.random() - 0.5) * 4.5;
-          b.knockRollVel += 3.2;
-          b.stunTimer = 1.4;
+        const dx = b.mesh.position.x - a.mesh.position.x;
+        const dz = b.mesh.position.z - a.mesh.position.z;
+        const d = Math.hypot(dx, dz);
+        const minD = a.radius + b.radius + 0.6;
+        if (d < minD && d > 0.01) {
+          if (a.stunTimer > 0 || b.stunTimer > 0) {
+            const nx = dx / d;
+            const nz = dz / d;
+            if (b.hitCooldown <= 0) {
+              b.hitCooldown = 0.4;
+              b.knockVx += nx * 11;
+              b.knockVz += nz * 11;
+              b.knockYawVel += (Math.random() - 0.5) * 4.2;
+              b.knockRollVel += 3.0;
+              b.stunTimer = 1.3;
+            }
+          } else if (a.dir === b.dir) {
+            // Smoothly separate same-lane AI cars so faster cars don't clip through trucks!
+            const aheadGap = ((b.u - a.u) * a.dir + 1) % 1;
+            if (aheadGap < 0.5) a.u = (a.u - a.dir * 0.002 + 1) % 1;
+            else b.u = (b.u - b.dir * 0.002 + 1) % 1;
+          }
         }
       }
     }
@@ -2867,57 +2877,66 @@
         shakeTimer = Math.max(shakeTimer, 0.12);
         suspVel = -1.2;
       }
-    } else if (frame.region === 'kathmandu' && !inKtmValley && !onExtraRoad) {
-      const outerKtm = Math.max(4.4, ROAD_HALF_W - spec.radius - 0.95);
-      if (updatedOffset > outerKtm) {
-        playerPos.addScaledVector(frame.right, outerKtm - updatedOffset);
-        forwardVel *= 0.88;
-        lateralVel = Math.min(0, lateralVel * -0.25);
-      }
     }
 
-    // === Realistic Two-Vehicle Rigid-Body Momentum Impact Physics (BOTH Vehicles React!) ===
+    // === Anti-Stick Realistic Two-Vehicle Rigid-Body Momentum Impact Physics ===
     for (const ai of aiTraffic) {
-      const dist = playerPos.distanceTo(ai.mesh.position);
-      const minSep = spec.radius + ai.radius;
-      if (dist < minSep && dist > 0.01) {
-        // Collision normal pointing from AI -> Player
-        const normal = _toP.subVectors(playerPos, ai.mesh.position).setY(0).normalize();
-        const overlap = minSep - dist + 0.14;
+      const dx = playerPos.x - ai.mesh.position.x;
+      const dz = playerPos.z - ai.mesh.position.z;
+      const dist = Math.hypot(dx, dz);
+      const minSep = spec.radius + ai.radius + 0.15;
+      if (dist < minSep) {
+        // Guaranteed non-zero 2D collision normal pointing from AI -> Player (never gets stuck at dist=0!)
+        const nx = dist > 0.02 ? dx / dist : _right.x;
+        const nz = dist > 0.02 ? dz / dist : _right.z;
+        const overlap = minSep - dist + 0.32;
 
-        // Mass-weighted separation & momentum transfer
+        // Mass-weighted separation (100% resolves overlap THIS frame so vehicles NEVER glue together!)
         const totalM = spec.mass + ai.mass;
         const playerShare = ai.mass / totalM;
         const aiShare = spec.mass / totalM;
 
-        // Separate both vehicles proportionally to inverse mass
-        playerPos.addScaledVector(normal, overlap * (0.35 + playerShare * 0.65));
-        ai.knockX -= normal.x * overlap * (0.35 + aiShare * 0.65);
-        ai.knockZ -= normal.z * overlap * (0.35 + aiShare * 0.65);
+        const pPush = overlap * (0.45 + playerShare * 0.55);
+        const aPush = overlap * (0.45 + aiShare * 0.55);
+        playerPos.x += nx * pPush;
+        playerPos.z += nz * pPush;
+        ai.knockX -= nx * aPush;
+        ai.knockZ -= nz * aPush;
+        ai.mesh.position.x -= nx * aPush;
+        ai.mesh.position.z -= nz * aPush;
+
+        // Cancel closing velocity along the impact normal so holding W doesn't re-stick!
+        const pVx = _fwd.x * forwardVel + _right.x * lateralVel;
+        const pVz = _fwd.z * forwardVel + _right.z * lateralVel;
+        const closingVel = pVx * nx + pVz * nz; // negative means moving INTO the AI car
+        if (closingVel < 0) {
+          const bounce = -closingVel * (1.28 + 0.25 * playerShare);
+          const newVx = pVx + nx * bounce;
+          const newVz = pVz + nz * bounce;
+          forwardVel = newVx * _fwd.x + newVz * _fwd.z;
+          lateralVel = newVx * _right.x + newVz * _right.z;
+        }
 
         if (ai.hitCooldown <= 0) {
-          ai.hitCooldown = 0.28;
-          const impactSpeed = Math.max(8, Math.abs(forwardVel) + 8);
+          ai.hitCooldown = 0.26;
+          const impactSpeed = Math.max(9, Math.abs(closingVel) + 7);
+          const hitSideDot = nx * _right.x + nz * _right.z;
 
-          // 1. Player vehicle recoil, lateral shove, yaw deflection & suspension slam!
-          const hitFwdDot = normal.dot(_fwd);
-          const hitSideDot = normal.dot(_right);
-          forwardVel *= Math.max(0.28, 1 - 0.58 * playerShare - 0.18);
-          lateralVel += hitSideDot * impactSpeed * (0.45 + 0.65 * playerShare);
-          heading += hitSideDot * (0.14 + 0.24 * playerShare);
+          // 1. Player recoil, yaw deflection & suspension slam
+          heading += hitSideDot * (0.12 + 0.22 * playerShare);
           suspVel = -(2.4 + 2.8 * playerShare);
           bodyRoll += hitSideDot * (0.12 + 0.14 * playerShare);
-          shakeTimer = Math.min(0.42, 0.18 + impactSpeed * 0.006);
+          shakeTimer = Math.min(0.42, 0.16 + impactSpeed * 0.006);
 
-          // 2. AI vehicle violent knockback, fishtail spinout, suspension rock & stun!
-          const aiImpulse = impactSpeed * (0.55 + 1.35 * aiShare);
-          ai.knockVx += (-normal.x * aiImpulse) + _fwd.x * Math.max(0, forwardVel) * aiShare * 0.65;
-          ai.knockVz += (-normal.z * aiImpulse) + _fwd.z * Math.max(0, forwardVel) * aiShare * 0.65;
-          ai.knockYawVel += (hitSideDot >= 0 ? -1 : 1) * (2.6 + 5.2 * aiShare);
+          // 2. AI vehicle violent knockback, fishtail spinout, suspension rock & stun
+          const aiImpulse = impactSpeed * (0.75 + 1.45 * aiShare);
+          ai.knockVx += -nx * aiImpulse;
+          ai.knockVz += -nz * aiImpulse;
+          ai.knockYawVel += (hitSideDot >= 0 ? -1 : 1) * (2.8 + 5.2 * aiShare);
           ai.knockRollVel += (hitSideDot >= 0 ? 1 : -1) * (3.2 + 4.5 * aiShare);
-          ai.stunTimer = 1.6 + 1.4 * aiShare;
+          ai.stunTimer = 1.8 + 1.4 * aiShare;
 
-          // 3. 3D Bright Impact Sparks & Smoke at exact contact midpoint!
+          // 3. 3D Impact Sparks & Smoke at contact midpoint
           const midX = (playerPos.x + ai.mesh.position.x) * 0.5;
           const midY = playerPos.y + 0.9;
           const midZ = (playerPos.z + ai.mesh.position.z) * 0.5;
@@ -2941,6 +2960,37 @@
 
           window.horizonAudio.playCrash();
           breakSkillChain();
+        }
+      }
+    }
+
+    // Also collide cleanly with Parked Vehicles (so you don't drive through cars you exited!)
+    for (const pv of parkedVehicles) {
+      const dx = playerPos.x - pv.pos.x;
+      const dz = playerPos.z - pv.pos.z;
+      const dist = Math.hypot(dx, dz);
+      const minSep = spec.radius + pv.radius + 0.12;
+      if (dist < minSep) {
+        const nx = dist > 0.02 ? dx / dist : _right.x;
+        const nz = dist > 0.02 ? dz / dist : _right.z;
+        const overlap = minSep - dist + 0.25;
+        playerPos.x += nx * overlap * 0.7;
+        playerPos.z += nz * overlap * 0.7;
+        pv.pos.x -= nx * overlap * 0.3;
+        pv.pos.z -= nz * overlap * 0.3;
+        pv.mesh.position.copy(pv.pos);
+
+        const pVx = _fwd.x * forwardVel + _right.x * lateralVel;
+        const pVz = _fwd.z * forwardVel + _right.z * lateralVel;
+        const closing = pVx * nx + pVz * nz;
+        if (closing < 0) {
+          const bounce = -closing * 1.25;
+          const nvx = pVx + nx * bounce;
+          const nvz = pVz + nz * bounce;
+          forwardVel = nvx * _fwd.x + nvz * _fwd.z;
+          lateralVel = nvx * _right.x + nvz * _right.z;
+          window.horizonAudio.playCrash();
+          shakeTimer = 0.18;
         }
       }
     }

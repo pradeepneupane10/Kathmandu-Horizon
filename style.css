@@ -529,15 +529,43 @@ kbd {
   pointer-events: none;
 }
 
-/* Show automatically on touch devices or narrow screens */
-@media (pointer: coarse), (max-width: 960px) {
+/* Show automatically on touch devices, <= 1100px screens, or when user toggles JOYSTICK */
+body.touch-ui #mobile-controls {
+  display: block;
+}
+
+body.touch-ui #minimap-wrap {
+  left: 12px;
+  bottom: auto;
+  top: 108px;
+  transform: scale(0.68);
+  transform-origin: top left;
+}
+
+body.touch-ui .quest-card {
+  display: none;
+}
+
+body.touch-ui #tachometer {
+  right: 12px;
+  bottom: auto;
+  top: 72px;
+  transform: scale(0.66);
+  transform-origin: top right;
+}
+
+body.touch-ui .tach-hints {
+  display: none;
+}
+
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 1100px) {
   #mobile-controls {
     display: block;
   }
   #minimap-wrap {
     left: 12px;
     bottom: auto;
-    top: 112px;
+    top: 108px;
     transform: scale(0.68);
     transform-origin: top left;
   }

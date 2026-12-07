@@ -40,7 +40,19 @@
   const btnGarageHud = document.getElementById('btn-garage-hud');
   const btnCam = document.getElementById('btn-cam');
   const btnTime = document.getElementById('btn-time');
+  const btnJoyToggle = document.getElementById('btn-joy-toggle');
   const btnMute = document.getElementById('btn-mute');
+
+  // Auto-enable analog joystick & pedals on any touch-capable phone/tablet or <= 1100px screen
+  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 1100;
+  if (isTouchDevice) {
+    document.body.classList.add('touch-ui');
+  }
+  if (btnJoyToggle) {
+    btnJoyToggle.addEventListener('click', () => {
+      document.body.classList.toggle('touch-ui');
+    });
+  }
 
   const KEY_BEST = 'nepal_horizon_best_v3';
   const KEY_BANK = 'nepal_horizon_bank_v3';

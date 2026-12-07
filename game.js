@@ -392,51 +392,59 @@
   scene.add(sunLight.target);
 
   // =========================================================================
-  // === STRICTLY NON-INTERSECTING KATHMANDU VALLEY + SINDHULI & MUGLIN LOOP
-  // === (Zero road folding/pinching! Smooth wide curves + River Views!)
+  // === STRICTLY NON-INTERSECTING OPEN-WORLD NEPAL LOOP:
+  // === KATHMANDU -> MUGLIN -> POKHARA LAKESIDE -> PUMDIKOT SHIVA -> SINDHULI
   // =========================================================================
   const controlPts = [
-    // KATHMANDU RING ROAD (Counter-Clockwise: Koteshwor -> Airport -> Bouddha -> Maharajgunj -> Balaju -> Swayambhu -> Kalanki)
+    // KATHMANDU RING ROAD (Koteshwor -> Airport -> Bouddha -> Maharajgunj -> Balaju -> Swayambhu -> Kalanki)
     new THREE.Vector3(230, 0.5, 220),    // Koteshwor Chowk (SE)
     new THREE.Vector3(295, 1.0, 55),     // Tinkune / Tribhuvan Intl Airport (E)
     new THREE.Vector3(260, 1.5, -155),   // Chabahil / Bouddha Stupa (NE)
     new THREE.Vector3(65, 2.0, -285),    // Maharajgunj Chowk (N)
     new THREE.Vector3(-175, 2.0, -200),  // Balaju / Samakhusi (NW)
     new THREE.Vector3(-305, 2.5, -15),   // Swayambhu Chowk (W)
-    new THREE.Vector3(-270, 2.0, 175),   // Kalanki Chowk (SW)
+    new THREE.Vector3(-275, 2.0, 170),   // Kalanki Chowk (SW)
 
-    // PRITHVI HIGHWAY — MUGLIN CLIFFSIDE & TRISHULI RIVER (West/South-West)
-    new THREE.Vector3(-360, 5.5, 330),   // Thankot Pass
-    new THREE.Vector3(-215, 6.5, 465),   // Muglin Cliffside (Trishuli River left)
-    new THREE.Vector3(-10, 5.5, 425),    // Trishuli Gorge Viewpoint
-    new THREE.Vector3(165, 2.5, 375),    // Satdobato / Lalitpur (S)
+    // PRITHVI HIGHWAY — MUGLIN CLIFFSIDE & TRISHULI RIVER
+    new THREE.Vector3(-420, 6.0, 275),   // Thankot / Muglin Gorge Entry
+    new THREE.Vector3(-560, 7.0, 385),   // Muglin Cliffside (Trishuli River left)
 
-    // BP HIGHWAY — SINDHULI SMOOTH MOUNTAIN CURVES + SUNKOSHI/ROSHI RIVER VIEW (Outer East, ZERO self-intersection!)
-    new THREE.Vector3(365, 8.5, 425),    // Suryabinayak Climb
-    new THREE.Vector3(535, 16.0, 360),   // Sindhuli River Valley Curve 1
-    new THREE.Vector3(610, 22.0, 210),   // Sindhuli Summit Sweep (River Gorge view!)
+    // POKHARA VALLEY — LAKESIDE PHEWA LAKE & PUMDIKOT HILLY SHIVA CLIMB!
+    new THREE.Vector3(-545, 2.0, 560),   // Pokhara Lakeside Promenade (Phewa Lake left!)
+    new THREE.Vector3(-360, 2.0, 650),   // Phewa Lakeside Curve (Boats + Machhapuchhre view!)
+    new THREE.Vector3(-185, 14.0, 600),  // Pumdikot Hilly Switchback Climb
+    new THREE.Vector3(-45, 25.0, 515),   // Pumdikot Summit (Lord Shiva Statue!)
+    new THREE.Vector3(145, 7.0, 415),    // Descent to Satdobato / Lalitpur
+
+    // BP HIGHWAY — SINDHULI SMOOTH MOUNTAIN CURVES + SUNKOSHI RIVER VIEW
+    new THREE.Vector3(365, 9.0, 435),    // Suryabinayak Climb
+    new THREE.Vector3(545, 16.5, 365),   // Sindhuli River Valley Curve 1
+    new THREE.Vector3(620, 22.0, 210),   // Sindhuli Summit Sweep
     new THREE.Vector3(495, 13.0, 145),   // Smooth Descent to Jadibuti
     new THREE.Vector3(365, 5.0, 225),    // Jadibuti -> Koteshwor Merge
   ];
 
   const roadCurve = new THREE.CatmullRomCurve3(controlPts, true, 'catmullrom', 0.45);
-  const ROAD_SAMPLES = 640;
+  const ROAD_SAMPLES = 760;
   const ROAD_HALF_W = 7.4;
   const SHOULDER_HALF_W = 11.8;
   const RIVER_LEVEL_Y = -10.5;
+  const PHEWA_LEVEL_Y = -0.8;
 
-  // Real Kathmandu Valley Chowks & Highway Landmarks (mapped to exact u along spline!)
+  // Real Nepal Chowks & Highway Landmarks (including Pokhara Lakeside & Pumdikot Shiva!)
   const CHOWKS = [
-    { id: 'koteshwor',   u: 0.00, en: 'KOTESHWOR CHOWK',      np: 'कोटेश्वर चोक',      short: 'KTM',   region: 'kathmandu' },
-    { id: 'airport',     u: 0.06, en: 'TRIBHUVAN AIRPORT',    np: 'त्रिभुवन विमानस्थल', short: 'TIA',   region: 'kathmandu' },
-    { id: 'chabahil',    u: 0.13, en: 'CHABAHIL · BOUDDHA',   np: 'चाबहिल · बौद्ध',     short: 'BDU',   region: 'kathmandu' },
-    { id: 'maharajgunj', u: 0.21, en: 'MAHARAJGUNJ CHOWK',    np: 'महाराजगञ्ज चोक',     short: 'MHJ',   region: 'kathmandu' },
-    { id: 'balaju',      u: 0.29, en: 'BALAJU · SAMAKHUSI',   np: 'बालाजु · सामाखुसी',   short: 'BLJ',   region: 'kathmandu' },
-    { id: 'swayambhu',   u: 0.36, en: 'SWAYAMBHU CHOWK',      np: 'स्वयम्भू चोक',       short: 'SWY',   region: 'kathmandu' },
-    { id: 'kalanki',     u: 0.43, en: 'KALANKI CHOWK',        np: 'कलंकी चोक',          short: 'KLK',   region: 'kathmandu' },
-    { id: 'muglin',      u: 0.56, en: 'MUGLIN · TRISHULI',    np: 'मुग्लिन · त्रिशूली',  short: 'MGL',   region: 'muglin' },
-    { id: 'satdobato',   u: 0.69, en: 'SATDOBATO · LALITPUR', np: 'सातदोबाटो · ललितपुर', short: 'STB',   region: 'kathmandu' },
-    { id: 'sindhuli',    u: 0.84, en: 'SINDHULI BP HIGHWAY',  np: 'सिन्धुली राजमार्ग',   short: 'SND',   region: 'sindhuli' },
+    { id: 'koteshwor',   u: 0.00, en: 'KOTESHWOR CHOWK',      np: 'कोटेश्वर चोक',       short: 'KTM', region: 'kathmandu' },
+    { id: 'airport',     u: 0.05, en: 'TRIBHUVAN AIRPORT',    np: 'त्रिभुवन विमानस्थल',  short: 'TIA', region: 'kathmandu' },
+    { id: 'chabahil',    u: 0.11, en: 'CHABAHIL · BOUDDHA',   np: 'चाबहिल · बौद्ध',      short: 'BDU', region: 'kathmandu' },
+    { id: 'maharajgunj', u: 0.17, en: 'MAHARAJGUNJ CHOWK',    np: 'महाराजगञ्ज चोक',      short: 'MHJ', region: 'kathmandu' },
+    { id: 'balaju',      u: 0.23, en: 'BALAJU · SAMAKHUSI',   np: 'बालाजु · सामाखुसी',    short: 'BLJ', region: 'kathmandu' },
+    { id: 'swayambhu',   u: 0.29, en: 'SWAYAMBHU CHOWK',      np: 'स्वयम्भू चोक',        short: 'SWY', region: 'kathmandu' },
+    { id: 'kalanki',     u: 0.34, en: 'KALANKI CHOWK',        np: 'कलंकी चोक',           short: 'KLK', region: 'kathmandu' },
+    { id: 'muglin',      u: 0.44, en: 'MUGLIN · TRISHULI',    np: 'मुग्लिन · त्रिशूली',   short: 'MGL', region: 'muglin' },
+    { id: 'pokhara',     u: 0.54, en: 'POKHARA LAKESIDE',     np: 'पोखरा लेकसाइड',        short: 'PKR', region: 'pokhara' },
+    { id: 'pumdikot',    u: 0.65, en: 'PUMDIKOT · LORD SHIVA',np: 'पुम्दीकोट · महादेव',   short: 'PMD', region: 'pokhara' },
+    { id: 'satdobato',   u: 0.74, en: 'SATDOBATO · LALITPUR', np: 'सातदोबाटो · ललितपुर',  short: 'STB', region: 'kathmandu' },
+    { id: 'sindhuli',    u: 0.86, en: 'SINDHULI BP HIGHWAY',  np: 'सिन्धुली राजमार्ग',    short: 'SND', region: 'sindhuli' },
   ];
 
   const roadFrames = [];
@@ -446,7 +454,10 @@
     const pos = roadCurve.getPointAt(u);
     const tangent = roadCurve.getTangentAt(u).normalize();
     const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
-    const region = u >= 0.46 && u < 0.67 ? 'muglin' : u >= 0.74 ? 'sindhuli' : 'kathmandu';
+    const region =
+      u >= 0.38 && u < 0.49 ? 'muglin' :
+      u >= 0.49 && u < 0.71 ? 'pokhara' :
+      u >= 0.78 ? 'sindhuli' : 'kathmandu';
     roadFrames.push({ u, pos, tangent, right, region });
   }
 
@@ -523,6 +534,13 @@
 
   // === Open-World Quest System & 3D Glowing Checkpoint Beacon ===
   const QUESTS = [
+    {
+      type: 'goto',
+      targetChowk: 'pumdikot',
+      title: 'Pokhara Lakeside → Pumdikot Shiva',
+      desc: 'Climb the Pokhara hills to Lord Shiva Statue',
+      reward: 4000,
+    },
     {
       type: 'goto',
       targetChowk: 'kalanki',
@@ -780,19 +798,31 @@
   valleyGround.position.set(140, -13.5, 120);
   scene.add(valleyGround);
 
-  // Flowing Animated Rivers ONLY in Muglin (Trishuli) & Sindhuli (Sunkoshi/Roshi) Gorges!
+  // Flowing Animated Rivers (Muglin Trishuli + Sindhuli Sunkoshi) & Shimmering Pokhara Phewa Lake!
   const riverTex = makeRiverTex();
   const riverMat = new THREE.MeshStandardMaterial({ map: riverTex, roughness: 0.2, metalness: 0.32 });
 
   const trishuliRiver = new THREE.Mesh(new THREE.PlaneGeometry(760, 480), riverMat);
   trishuliRiver.rotation.x = -Math.PI / 2;
-  trishuliRiver.position.set(-210, RIVER_LEVEL_Y, 490);
+  trishuliRiver.position.set(-540, RIVER_LEVEL_Y, 360);
   scene.add(trishuliRiver);
 
   const sunkoshiRiver = new THREE.Mesh(new THREE.PlaneGeometry(620, 560), riverMat);
   sunkoshiRiver.rotation.x = -Math.PI / 2;
-  sunkoshiRiver.position.set(610, RIVER_LEVEL_Y, 290);
+  sunkoshiRiver.position.set(620, RIVER_LEVEL_Y, 290);
   scene.add(sunkoshiRiver);
+
+  // Shimmering Emerald-Turquoise Phewa Lake right beside Pokhara Lakeside!
+  const phewaMat = new THREE.MeshStandardMaterial({
+    map: riverTex,
+    color: 0x38bdf8,
+    roughness: 0.14,
+    metalness: 0.45,
+  });
+  const phewaLake = new THREE.Mesh(new THREE.PlaneGeometry(520, 420), phewaMat);
+  phewaLake.rotation.x = -Math.PI / 2;
+  phewaLake.position.set(-540, PHEWA_LEVEL_Y, 760);
+  scene.add(phewaLake);
 
   // Distant Himalayan Mountain Ring pushed FAR OUT (radius 1150m+ — ZERO overlap with road!)
   function buildFarHimalayas() {
@@ -1019,10 +1049,11 @@
 
   // AI Traffic — NEPAL LEFT-HAND TRAFFIC (LHT) with Smooth Wheel Spin!
   const aiTraffic = [];
+  const phewaBoats = [];
 
   function spawnAITraffic() {
     const keysList = ['tata', 'tipper', 'scorpio', 'micro', 'tesla_plaid', 'cybertruck', 'duke390', 'pulsar220', 'bullet'];
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 18; i++) {
       const k = keysList[i % keysList.length];
       const tpl = vehicleTemplates[k];
       if (!tpl) continue;
@@ -1039,11 +1070,23 @@
         key: k,
         mesh,
         wheels,
-        u: (i / 16 + 0.05) % 1,
+        u: (i / 18 + 0.04) % 1,
         dir,
         laneOffset: dir === 1 ? -3.5 : 3.5, // NEPAL LEFT-HAND DRIVING!
-        speedU: (dir === 1 ? 0.0044 : -0.0040) * (CAR_SPECS[k].maxSpeedKmh / 140),
+        speedU: (dir === 1 ? 0.0038 : -0.0035) * (CAR_SPECS[k].maxSpeedKmh / 140),
         radius: CAR_SPECS[k].radius,
+        mass: CAR_SPECS[k].mass,
+        // Realistic two-vehicle collision physics state for every AI car!
+        knockX: 0,
+        knockZ: 0,
+        knockVx: 0,
+        knockVz: 0,
+        knockYaw: 0,
+        knockYawVel: 0,
+        knockRoll: 0,
+        knockRollVel: 0,
+        stunTimer: 0,
+        hitCooldown: 0,
       });
     }
   }
@@ -1052,6 +1095,7 @@
     try {
       const [
         newari, modern, temple, roadSeg, treeTpl, bouddhaTpl, airportTpl,
+        shivaTpl, lakesideTpl, boatTpl, fishtailTpl,
         tata, tipper, scorpio, micro, plaid, cyber,
         fz, pulsar220, bullet, duke390, mt15,
       ] = await Promise.all([
@@ -1062,6 +1106,10 @@
         loadGLB('assets/realistic_tree.glb'),
         loadGLB('assets/bouddha_stupa.glb'),
         loadGLB('assets/airport_terminal.glb'),
+        loadGLB('assets/pumdikot_shiva.glb'),
+        loadGLB('assets/pokhara_lakeside_hotel.glb'),
+        loadGLB('assets/phewa_boat.glb'),
+        loadGLB('assets/machhapuchhre_peak.glb'),
         loadGLB('assets/tata_truck.glb'),
         loadGLB('assets/tipper_truck.glb'),
         loadGLB('assets/scorpio_suv.glb'),
@@ -1097,7 +1145,7 @@
       bouddha.scale.set(1.35, 1.35, 1.35);
       scene.add(bouddha);
 
-      // 2. Tribhuvan International Airport (Terminal + ATC Tower + Nepal Airlines Jet!) beside Airport Road!
+      // 2. Tribhuvan International Airport beside Airport Road!
       const aChowk = getChowkById('airport');
       const aIdx = Math.floor(aChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
       const af = roadFrames[aIdx];
@@ -1106,7 +1154,37 @@
       airport.rotation.y = Math.atan2(af.tangent.x, af.tangent.z);
       scene.add(airport);
 
-      // Place Kathmandu Buildings, Road Segments, and REALISTIC Branching Trees!
+      // 3. Iconic PUMDIKOT LORD SHIVA STATUE overlooking Pokhara & Phewa Lake!
+      const pChowk = getChowkById('pumdikot');
+      const pIdx = Math.floor(pChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
+      const pf = roadFrames[pIdx];
+      const shiva = shivaTpl.clone(true);
+      shiva.position.copy(pf.pos).addScaledVector(pf.right, 26);
+      shiva.position.y += 1.0;
+      shiva.scale.set(1.35, 1.35, 1.35);
+      shiva.rotation.y = Math.atan2(-pf.right.x, -pf.right.z); // Faces the road & Phewa Lake!
+      scene.add(shiva);
+
+      // 4. Iconic Machhapuchhre (Fishtail Mountain) towering behind Phewa Lake!
+      const fishtail = fishtailTpl.clone(true);
+      fishtail.position.set(-680, -14, 960);
+      fishtail.scale.set(1.45, 1.55, 1.45);
+      fishtail.rotation.y = 0.6;
+      scene.add(fishtail);
+
+      // 5. Colorful Wooden Pokhara Boats floating gently on Phewa Lake!
+      for (let b = 0; b < 12; b++) {
+        const boat = boatTpl.clone(true);
+        const bx = -640 + (b % 4) * 68 + Math.sin(b * 2.1) * 18;
+        const bz = 650 + Math.floor(b / 4) * 58 + Math.cos(b * 1.7) * 16;
+        boat.position.set(bx, PHEWA_LEVEL_Y + 0.05, bz);
+        boat.rotation.y = (b * 0.85) % (Math.PI * 2);
+        boat.scale.set(1.25, 1.25, 1.25);
+        scene.add(boat);
+        phewaBoats.push({ mesh: boat, phase: b * 0.9, baseY: PHEWA_LEVEL_Y + 0.05 });
+      }
+
+      // Place Kathmandu, Pokhara Lakeside, Pumdikot, Sindhuli & Muglin Scenery!
       for (let i = 0; i < ROAD_SAMPLES; i += 3) {
         const f = roadFrames[i];
         const angleY = Math.atan2(f.tangent.x, f.tangent.z);
@@ -1117,7 +1195,6 @@
           seg.rotation.y = angleY;
           scene.add(seg);
 
-          // Leave clear view of Bouddha Stupa and Tribhuvan Airport on the right side near those landmarks!
           const nearBouddha = Math.abs(f.u - bChowk.u) < 0.025;
           const nearAirport = Math.abs(f.u - aChowk.u) < 0.03;
 
@@ -1141,8 +1218,30 @@
             bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
             scene.add(bldg);
           });
+        } else if (f.region === 'pokhara') {
+          // Pokhara Lakeside Resorts on Right (+right) leaving Phewa Lake wide open on Left!
+          if (f.pos.y < 6.0 && i % 6 === 0) {
+            const hotel = lakesideTpl.clone(true);
+            const hp = f.pos.clone().addScaledVector(f.right, 18.5);
+            hotel.position.copy(hp);
+            hotel.rotation.y = angleY + Math.PI;
+            scene.add(hotel);
+          } else if (i % 6 === 0) {
+            // Lush Pumdikot hillside trees (keep clear around Shiva statue!)
+            const nearShiva = Math.abs(f.u - pChowk.u) < 0.025;
+            [-1, 1].forEach((side) => {
+              if (side === 1 && nearShiva) return;
+              const distOut = 23 + ((i * 5) % 14);
+              const tp = f.pos.clone().addScaledVector(f.right, side * distOut);
+              const tFrac = (distOut - SHOULDER_HALF_W) / (56 - SHOULDER_HALF_W);
+              const groundY = f.pos.y + (-14.5 - f.pos.y) * Math.min(1, tFrac);
+              const tree = treeTpl.clone(true);
+              tree.position.set(tp.x, groundY - 0.5, tp.z);
+              tree.rotation.y = (i * 1.4) % (Math.PI * 2);
+              scene.add(tree);
+            });
+          }
         } else if (f.region === 'sindhuli' && i % 6 === 0) {
-          // Realistic branching Nepali trees along Sindhuli hills (leaving clear river gorge view!)
           [-1, 1].forEach((side) => {
             const distOut = 23 + ((i * 7 + (side > 0 ? 5 : 0)) % 14);
             const tp = f.pos.clone().addScaledVector(f.right, side * distOut);
@@ -1166,7 +1265,7 @@
 
       mountPlayerVehicle(selectedVehicle);
       spawnAITraffic();
-      console.log('All 18 Blender GLB assets (11 vehicles + Bouddha + Airport + realistic trees) loaded cleanly.');
+      console.log('All 22 Blender GLB assets (Kathmandu + Pokhara + Pumdikot Shiva + 11 vehicles) loaded cleanly.');
     } catch (err) {
       console.error('Error loading Blender GLB assets:', err);
     }
@@ -1251,7 +1350,10 @@
     splashed = false;
     fallBanner.classList.add('hidden');
 
-    const targetU = regionKey === 'kathmandu' ? 0.0 : regionKey === 'sindhuli' ? 0.80 : 0.52;
+    const targetU =
+      regionKey === 'kathmandu' ? 0.0 :
+      regionKey === 'sindhuli' ? 0.84 :
+      regionKey === 'pokhara' ? 0.52 : 0.42;
     const targetIdx = Math.floor(targetU * ROAD_SAMPLES) % ROAD_SAMPLES;
     nearestIdx = targetIdx;
     const f = roadFrames[targetIdx];
@@ -1279,9 +1381,10 @@
 
     if (state === 'playing') {
       const names = {
-        kathmandu: '🏙️ KOTESHWOR CHOWK · KATHMANDU RING ROAD',
-        sindhuli: '🏔️ SINDHULI BP HIGHWAY · HAIRPIN CURVES',
-        muglin: '🪨 MUGLIN CLIFFSIDE · TRISHULI RIVER',
+        kathmandu: 'KOTESHWOR CHOWK · KATHMANDU RING ROAD',
+        sindhuli: 'SINDHULI BP HIGHWAY · MOUNTAIN CURVES',
+        muglin: 'MUGLIN CLIFFSIDE · TRISHULI RIVER',
+        pokhara: 'POKHARA LAKESIDE · PHEWA LAKE & PUMDIKOT SHIVA',
       };
       showQuip(names[regionKey], '#38bdf8');
     }
@@ -1327,7 +1430,9 @@
 
     const titleEl = fallBanner.querySelector('.fall-title');
     if (titleEl) {
-      titleEl.textContent = region === 'sindhuli' ? '🌊 SUNKOSHI GORGE PLUNGE!' : '🌊 TRISHULI RIVER PLUNGE!';
+      titleEl.textContent =
+        region === 'sindhuli' ? 'SUNKOSHI GORGE RECOVERY' :
+        region === 'pokhara' ? 'PHEWA LAKE RECOVERY' : 'TRISHULI GORGE RECOVERY';
     }
 
     // Launch outward & forward over the cliff edge!
@@ -1474,6 +1579,7 @@
     if (k === '1' && state === 'playing') teleportToRegion('kathmandu');
     if (k === '2' && state === 'playing') teleportToRegion('sindhuli');
     if (k === '3' && state === 'playing') teleportToRegion('muglin');
+    if (k === '4' && state === 'playing') teleportToRegion('pokhara');
   });
 
   window.addEventListener('keyup', (e) => {
@@ -1603,7 +1709,7 @@
     const offZ = (H - spanZ * scale) / 2;
     const toMM = (x, z) => [offX + (x - mmMinX) * scale, offZ + (z - mmMinZ) * scale];
 
-    const colors = { kathmandu: '#e11d48', sindhuli: '#f5b700', muglin: '#38bdf8' };
+    const colors = { kathmandu: '#e11d48', sindhuli: '#f59e0b', muglin: '#d97706', pokhara: '#06b6d4' };
     mmCtx.lineWidth = 4;
     for (let i = 0; i < ROAD_SAMPLES; i += 2) {
       const f1 = roadFrames[i];
@@ -1682,9 +1788,38 @@
     // Animate Trishuli River current smoothly
     riverTex.offset.y -= dt * 0.14;
 
-    // Update AI Traffic with CONTINUOUS Fractional Interpolation (Silky 60fps — ZERO frame-by-frame jumping!)
+    // Gently bob Pokhara Phewa Lake wooden boats on the waves
+    for (const b of phewaBoats) {
+      b.mesh.position.y = b.baseY + Math.sin(roadTime * 1.8 + b.phase) * 0.12;
+      b.mesh.rotation.z = Math.sin(roadTime * 1.4 + b.phase) * 0.05;
+    }
+
+    // Update AI Traffic with CONTINUOUS Fractional Interpolation + Realistic Impact Knockback & Spin!
     for (const ai of aiTraffic) {
-      ai.u = (ai.u + ai.speedU * dt + 1) % 1;
+      if (ai.hitCooldown > 0) ai.hitCooldown -= dt;
+      if (ai.stunTimer > 0) ai.stunTimer = Math.max(0, ai.stunTimer - dt);
+
+      // AI slows dramatically while stunned from a crash, then smoothly recovers
+      const speedMult = ai.stunTimer > 0 ? 0.18 : 1.0;
+      ai.u = (ai.u + ai.speedU * speedMult * dt + 1) % 1;
+
+      // Integrate knockback physics (damped spring back to lane after impact!)
+      ai.knockX += ai.knockVx * dt;
+      ai.knockZ += ai.knockVz * dt;
+      ai.knockVx *= Math.exp(-3.4 * dt);
+      ai.knockVz *= Math.exp(-3.4 * dt);
+      if (ai.stunTimer <= 0.4) {
+        ai.knockX *= Math.exp(-1.8 * dt);
+        ai.knockZ *= Math.exp(-1.8 * dt);
+      }
+
+      ai.knockYaw += ai.knockYawVel * dt;
+      ai.knockYawVel *= Math.exp(-3.2 * dt);
+      if (ai.stunTimer <= 0.5) ai.knockYaw *= Math.exp(-2.2 * dt);
+
+      ai.knockRollVel += (-38 * ai.knockRoll - 5.5 * ai.knockRollVel) * dt;
+      ai.knockRoll += ai.knockRollVel * dt;
+
       const fExact = ai.u * ROAD_SAMPLES;
       const i0 = Math.floor(fExact) % ROAD_SAMPLES;
       const i1 = (i0 + 1) % ROAD_SAMPLES;
@@ -1695,9 +1830,9 @@
 
       const rx = f0.right.x + (f1.right.x - f0.right.x) * alpha;
       const rz = f0.right.z + (f1.right.z - f0.right.z) * alpha;
-      const px = f0.pos.x + (f1.pos.x - f0.pos.x) * alpha + rx * ai.laneOffset;
+      const px = f0.pos.x + (f1.pos.x - f0.pos.x) * alpha + rx * ai.laneOffset + ai.knockX;
       const py = f0.pos.y + (f1.pos.y - f0.pos.y) * alpha + 0.05;
-      const pz = f0.pos.z + (f1.pos.z - f0.pos.z) * alpha + rz * ai.laneOffset;
+      const pz = f0.pos.z + (f1.pos.z - f0.pos.z) * alpha + rz * ai.laneOffset + ai.knockZ;
 
       const tx0 = f0.tangent.x + (f1.tangent.x - f0.tangent.x) * alpha;
       const ty0 = f0.tangent.y + (f1.tangent.y - f0.tangent.y) * alpha;
@@ -1708,11 +1843,11 @@
 
       ai.mesh.position.set(px, py, pz);
       ai.mesh.rotation.order = 'YXZ';
-      ai.mesh.rotation.y = Math.atan2(-tx, -tz);
+      ai.mesh.rotation.y = Math.atan2(-tx, -tz) + ai.knockYaw;
       ai.mesh.rotation.x = Math.asin(Math.max(-0.35, Math.min(0.35, ty)));
+      ai.mesh.rotation.z = ai.knockRoll;
 
-      // Smoothly spin AI vehicle wheels!
-      const wheelSpin = Math.abs(ai.speedU) * 3400 * dt * 2.1;
+      const wheelSpin = Math.abs(ai.speedU * speedMult) * 3400 * dt * 2.1;
       for (const w of ai.wheels) w.rotation.x -= wheelSpin;
     }
 
@@ -1911,9 +2046,9 @@
     const targetY = frame.pos.y + (isOffRoad ? -0.04 : 0.05);
     playerPos.y += (targetY - playerPos.y) * (1 - Math.exp(-16 * dt));
 
-    // Check Cliff-Edge Plunge on Left Gorge Side (Muglin & Sindhuli!) vs Solid Curbs/Cliffs!
+    // Check Cliff-Edge Plunge on Left Gorge/Lake Side (Muglin, Sindhuli & Pokhara!)
     const updatedOffset = _toP.subVectors(playerPos, frame.pos).dot(frame.right);
-    if ((frame.region === 'muglin' || frame.region === 'sindhuli') && updatedOffset < -(SHOULDER_HALF_W + 0.6)) {
+    if ((frame.region === 'muglin' || frame.region === 'sindhuli' || frame.region === 'pokhara') && updatedOffset < -(SHOULDER_HALF_W + 0.6)) {
       triggerRiverFall(_fwd, _right, frame.region);
       renderer.render(scene, camera);
       return;
@@ -1938,18 +2073,72 @@
       suspVel = -1.2;
     }
 
-    // AI Traffic Collisions
+    // === Realistic Two-Vehicle Rigid-Body Momentum Impact Physics (BOTH Vehicles React!) ===
     for (const ai of aiTraffic) {
       const dist = playerPos.distanceTo(ai.mesh.position);
       const minSep = spec.radius + ai.radius;
       if (dist < minSep && dist > 0.01) {
-        const push = _toP.subVectors(playerPos, ai.mesh.position).setY(0).normalize();
-        playerPos.addScaledVector(push, minSep - dist + 0.15);
-        forwardVel *= 0.55;
-        suspVel = -3.0;
-        shakeTimer = 0.25;
-        window.horizonAudio.playCrash();
-        breakSkillChain();
+        // Collision normal pointing from AI -> Player
+        const normal = _toP.subVectors(playerPos, ai.mesh.position).setY(0).normalize();
+        const overlap = minSep - dist + 0.14;
+
+        // Mass-weighted separation & momentum transfer
+        const totalM = spec.mass + ai.mass;
+        const playerShare = ai.mass / totalM;
+        const aiShare = spec.mass / totalM;
+
+        // Separate both vehicles proportionally to inverse mass
+        playerPos.addScaledVector(normal, overlap * (0.35 + playerShare * 0.65));
+        ai.knockX -= normal.x * overlap * (0.35 + aiShare * 0.65);
+        ai.knockZ -= normal.z * overlap * (0.35 + aiShare * 0.65);
+
+        if (ai.hitCooldown <= 0) {
+          ai.hitCooldown = 0.28;
+          const impactSpeed = Math.max(8, Math.abs(forwardVel) + 8);
+
+          // 1. Player vehicle recoil, lateral shove, yaw deflection & suspension slam!
+          const hitFwdDot = normal.dot(_fwd);
+          const hitSideDot = normal.dot(_right);
+          forwardVel *= Math.max(0.28, 1 - 0.58 * playerShare - 0.18);
+          lateralVel += hitSideDot * impactSpeed * (0.45 + 0.65 * playerShare);
+          heading += hitSideDot * (0.14 + 0.24 * playerShare);
+          suspVel = -(2.4 + 2.8 * playerShare);
+          bodyRoll += hitSideDot * (0.12 + 0.14 * playerShare);
+          shakeTimer = Math.min(0.42, 0.18 + impactSpeed * 0.006);
+
+          // 2. AI vehicle violent knockback, fishtail spinout, suspension rock & stun!
+          const aiImpulse = impactSpeed * (0.55 + 1.35 * aiShare);
+          ai.knockVx += (-normal.x * aiImpulse) + _fwd.x * Math.max(0, forwardVel) * aiShare * 0.65;
+          ai.knockVz += (-normal.z * aiImpulse) + _fwd.z * Math.max(0, forwardVel) * aiShare * 0.65;
+          ai.knockYawVel += (hitSideDot >= 0 ? -1 : 1) * (2.6 + 5.2 * aiShare);
+          ai.knockRollVel += (hitSideDot >= 0 ? 1 : -1) * (3.2 + 4.5 * aiShare);
+          ai.stunTimer = 1.6 + 1.4 * aiShare;
+
+          // 3. 3D Bright Impact Sparks & Smoke at exact contact midpoint!
+          const midX = (playerPos.x + ai.mesh.position.x) * 0.5;
+          const midY = playerPos.y + 0.9;
+          const midZ = (playerPos.z + ai.mesh.position.z) * 0.5;
+          for (let sp = 0; sp < 14; sp++) {
+            const isSpark = sp < 10;
+            const pm = new THREE.Mesh(
+              new THREE.SphereGeometry(isSpark ? 0.14 : 0.42, 5, 5),
+              new THREE.MeshBasicMaterial({ color: isSpark ? 0xfbbf24 : 0x94a3b8, transparent: true, opacity: 0.9 })
+            );
+            pm.position.set(midX, midY, midZ);
+            scene.add(pm);
+            particles.push({
+              mesh: pm,
+              vx: (Math.random() - 0.5) * 14,
+              vy: 2.5 + Math.random() * 8,
+              vz: (Math.random() - 0.5) * 14,
+              grav: isSpark ? -16 : -1,
+              life: isSpark ? 0.42 : 0.65,
+            });
+          }
+
+          window.horizonAudio.playCrash();
+          breakSkillChain();
+        }
       }
     }
 

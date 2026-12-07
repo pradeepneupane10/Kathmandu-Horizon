@@ -315,7 +315,7 @@
 
   const TIME_PRESETS = {
     sunset: {
-      label: '🌅 SUNSET',
+      label: 'SUNSET',
       sky: 0x2d1a3b,
       fog: 0x5c344a,
       sunColor: 0xffa05c,
@@ -324,7 +324,7 @@
       ambInt: 1.25,
     },
     night: {
-      label: '🌃 NIGHT',
+      label: 'NIGHT',
       sky: 0x060b1c,
       fog: 0x0d1730,
       sunColor: 0x709aff,
@@ -333,7 +333,7 @@
       ambInt: 1.0,
     },
     dawn: {
-      label: '🏔️ DAWN',
+      label: 'DAWN',
       sky: 0x4b82b8,
       fog: 0x8eb8d9,
       sunColor: 0xffe8c2,
@@ -1208,6 +1208,7 @@
 
   let particles = [];
   const keys = { left: false, right: false, gas: false, brake: false, drift: false, nitro: false };
+  let joySteer = 0; // Smooth analog steering (-1.0 to +1.0) from mobile joystick!
 
   function showQuip(text, color = '#f5b700') {
     const el = document.createElement('div');
@@ -1447,7 +1448,7 @@
     }
     if (k === 'c' && state === 'playing') {
       camIndex = (camIndex + 1) % CAM_MODES.length;
-      btnCam.textContent = `🎥 ${CAM_MODES[camIndex]}`;
+      btnCam.textContent = CAM_MODES[camIndex];
     }
     if (k === 't') {
       const order = ['sunset', 'night', 'dawn'];
@@ -1455,7 +1456,7 @@
     }
     if (k === 'm') {
       const muted = window.horizonAudio.toggleMute();
-      btnMute.textContent = muted ? '🔇' : '🔊';
+      btnMute.textContent = muted ? 'MUTE' : 'SFX';
     }
     if (k === 'v' && state === 'playing') openGarage();
     if (k === '1' && state === 'playing') teleportToRegion('kathmandu');
@@ -1475,17 +1476,71 @@
 
   function bindHold(id, prop) {
     const el = document.getElementById(id);
+    if (!el) return;
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[prop] = true; });
     el.addEventListener('pointerup', () => { keys[prop] = false; });
     el.addEventListener('pointerleave', () => { keys[prop] = false; });
     el.addEventListener('pointercancel', () => { keys[prop] = false; });
   }
-  bindHold('btn-left', 'left');
-  bindHold('btn-right', 'right');
   bindHold('btn-gas', 'gas');
   bindHold('btn-brake', 'brake');
   bindHold('btn-drift', 'drift');
   bindHold('btn-nitro', 'nitro');
+
+  // === Multi-Touch Analog Mobile Steering Joystick ===
+  const joyZone = document.getElementById('joystick-zone');
+  const joyKnob = document.getElementById('joystick-knob');
+  let joyPointerId = null;
+  let joyCenterX = 0;
+  let joyCenterY = 0;
+  const JOY_MAX_R = 44;
+
+  function updateJoystick(clientX, clientY) {
+    const dx = clientX - joyCenterX;
+    const dy = clientY - joyCenterY;
+    const dist = Math.hypot(dx, dy);
+    const clampedDist = Math.min(JOY_MAX_R, dist);
+    const ang = Math.atan2(dy, dx);
+    const kx = Math.cos(ang) * clampedDist;
+    const ky = Math.sin(ang) * clampedDist;
+    if (joyKnob) joyKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+
+    const rawX = kx / JOY_MAX_R;
+    joySteer = Math.abs(rawX) < 0.06 ? 0 : Math.max(-1, Math.min(1, rawX));
+  }
+
+  function resetJoystick() {
+    joyPointerId = null;
+    joySteer = 0;
+    if (joyKnob) {
+      joyKnob.style.transform = 'translate(0px, 0px)';
+      joyKnob.classList.remove('active');
+    }
+  }
+
+  if (joyZone) {
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyPointerId = e.pointerId;
+      joyZone.setPointerCapture(e.pointerId);
+      const rect = joyZone.getBoundingClientRect();
+      joyCenterX = rect.left + rect.width / 2;
+      joyCenterY = rect.top + rect.height / 2;
+      if (joyKnob) joyKnob.classList.add('active');
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== joyPointerId) return;
+      e.preventDefault();
+      updateJoystick(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joyPointerId) resetJoystick();
+    });
+    joyZone.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === joyPointerId) resetJoystick();
+    });
+  }
 
   document.querySelectorAll('.car-card').forEach((card) => {
     card.addEventListener('click', () => {
@@ -1509,7 +1564,7 @@
   btnGarageHud.addEventListener('click', openGarage);
   btnCam.addEventListener('click', () => {
     camIndex = (camIndex + 1) % CAM_MODES.length;
-    btnCam.textContent = `🎥 ${CAM_MODES[camIndex]}`;
+    btnCam.textContent = CAM_MODES[camIndex];
   });
   btnTime.addEventListener('click', () => {
     const order = ['sunset', 'night', 'dawn'];
@@ -1517,7 +1572,7 @@
   });
   btnMute.addEventListener('click', () => {
     const muted = window.horizonAudio.toggleMute();
-    btnMute.textContent = muted ? '🔇' : '🔊';
+    btnMute.textContent = muted ? 'MUTE' : 'SFX';
   });
 
   // === Mini-Map ===
@@ -1736,7 +1791,8 @@
     const spec = CAR_SPECS[selectedVehicle];
     const maxSpeedMs = spec.maxSpeedKmh / 3.6;
     const isNitro = keys.nitro && nitro > 2 && forwardVel > 2;
-    const steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const kbSteer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    const steerInput = Math.abs(joySteer) > 0.04 ? joySteer : kbSteer;
 
     nearestIdx = findNearestFrame(playerPos, nearestIdx);
     const frame = roadFrames[nearestIdx];
@@ -2011,8 +2067,7 @@
 
     // === Live Chowk Zone Pill & Active Quest Progress ===
     const curChowk = getNearestChowk(frame.u);
-    const icon = frame.region === 'sindhuli' ? '🏔️' : frame.region === 'muglin' ? '🪨' : '🏙️';
-    zonePill.textContent = `${icon} ${curChowk.en} · ${curChowk.np}`;
+    zonePill.textContent = `${curChowk.en} · ${curChowk.np}`;
     document.querySelectorAll('.ft-btn').forEach((b) => b.classList.toggle('active', b.dataset.region === frame.region));
 
     // Animate & check active Quest
@@ -2041,13 +2096,13 @@
     }
 
     if (isOffRoad) {
-      surfacePill.textContent = '🪨 OFF-ROAD DIRT';
+      surfacePill.textContent = 'OFF-ROAD DIRT';
       surfacePill.classList.add('offroad');
     } else if (isMuglinGravel) {
-      surfacePill.textContent = '⚠️ MUGLIN GRAVEL';
+      surfacePill.textContent = 'MUGLIN GRAVEL';
       surfacePill.classList.add('offroad');
     } else {
-      surfacePill.textContent = '🛣️ ASPHALT';
+      surfacePill.textContent = 'ASPHALT';
       surfacePill.classList.remove('offroad');
     }
 

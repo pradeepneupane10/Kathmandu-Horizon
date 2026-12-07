@@ -8,7 +8,6 @@
   const minimapWrap = document.getElementById('minimap-wrap');
   const minimapCanvas = document.getElementById('minimapCanvas');
   const mmCtx = minimapCanvas.getContext('2d');
-  const mobileControls = document.getElementById('mobile-controls');
   const quipLayer = document.getElementById('quip-layer');
 
   const hudScore = document.getElementById('hud-score');
@@ -48,22 +47,10 @@
   const btnCam = document.getElementById('btn-cam');
   const btnTime = document.getElementById('btn-time');
   const btnWeather = document.getElementById('btn-weather');
-  const btnJoyToggle = document.getElementById('btn-joy-toggle');
   const btnMute = document.getElementById('btn-mute');
   const loadingOverlay = document.getElementById('loading-overlay');
   const loadingStatus = document.getElementById('loading-status');
   const loadingFill = document.getElementById('loading-fill');
-
-  // Auto-enable analog joystick & pedals on any touch-capable phone/tablet or <= 1100px screen
-  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 1100;
-  if (isTouchDevice) {
-    document.body.classList.add('touch-ui');
-  }
-  if (btnJoyToggle) {
-    btnJoyToggle.addEventListener('click', () => {
-      document.body.classList.toggle('touch-ui');
-    });
-  }
 
   const KEY_BEST = 'nepal_horizon_best_v3';
   const KEY_BANK = 'nepal_horizon_bank_v3';
@@ -2031,7 +2018,6 @@
     hud.classList.remove('hidden');
     tachometer.classList.remove('hidden');
     minimapWrap.classList.remove('hidden');
-    mobileControls.classList.remove('hidden');
     window.horizonAudio.startEngine();
     window.horizonAudio.playHorn(CAR_SPECS[selectedVehicle].audioType);
     showQuip(`DRIVING ${CAR_SPECS[selectedVehicle].name.toUpperCase()} 🇳🇵`, '#f5b700');
@@ -2055,7 +2041,6 @@
     hud.classList.add('hidden');
     tachometer.classList.add('hidden');
     minimapWrap.classList.add('hidden');
-    mobileControls.classList.add('hidden');
     startScreen.classList.remove('hidden');
   }
 

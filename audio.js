@@ -322,6 +322,38 @@ class HorizonAudio {
     gain.connect(ctx.destination);
     noise.start(now);
   }
+
+  // Iconic GTA V-style deep sub-bass "MARIS / WASTED" boom!
+  playMaris() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(115, now);
+    sub.frequency.exponentialRampToValueAtTime(34, now + 0.9);
+    subGain.gain.setValueAtTime(0.38, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 1.5);
+
+    const chime = ctx.createOscillator();
+    const cGain = ctx.createGain();
+    chime.type = 'triangle';
+    chime.frequency.setValueAtTime(220, now + 0.05);
+    chime.frequency.exponentialRampToValueAtTime(185, now + 1.2);
+    cGain.gain.setValueAtTime(0.001, now);
+    cGain.gain.linearRampToValueAtTime(0.14, now + 0.08);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+    chime.connect(cGain);
+    cGain.connect(ctx.destination);
+    chime.start(now);
+    chime.stop(now + 1.4);
+  }
 }
 
 window.horizonAudio = new HorizonAudio();

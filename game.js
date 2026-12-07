@@ -1033,7 +1033,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=7`,
+        `${url}?v=8`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1884,7 +1884,7 @@
     spawnRegion = regionKey;
     isFalling = false;
     splashed = false;
-    fallBanner.classList.add('hidden');
+    hideMarisOverlay();
 
     const targetU =
       regionKey === 'kathmandu' ? 0.0 :
@@ -1955,6 +1955,19 @@
     return bestIdx;
   }
 
+  function showMarisOverlay(subText) {
+    document.body.classList.add('maris-active');
+    const subEl = fallBanner.querySelector('.maris-sub');
+    if (subEl) subEl.textContent = subText;
+    fallBanner.classList.remove('hidden');
+    window.horizonAudio.playMaris();
+  }
+
+  function hideMarisOverlay() {
+    document.body.classList.remove('maris-active');
+    fallBanner.classList.add('hidden');
+  }
+
   function triggerRiverFall(fwdVec, rightVec, region) {
     isFalling = true;
     fallTimer = 0;
@@ -1965,21 +1978,18 @@
     breakSkillChain();
     window.horizonAudio.playCrash();
 
-    const titleEl = fallBanner.querySelector('.fall-title');
-    if (titleEl) {
-      titleEl.textContent =
-        region === 'sindhuli' ? 'SUNKOSHI GORGE RECOVERY' :
-        region === 'pokhara' ? 'PHEWA LAKE RECOVERY' : 'TRISHULI GORGE RECOVERY';
-    }
+    const subText =
+      region === 'sindhuli' ? 'मरिस् · SUNKOSHI MA KHASYO' :
+      region === 'pokhara' ? 'मरिस् · PHEWA LAKE MA KHASYO' : 'मरिस् · TRISHULI MA KHASYO';
+    showMarisOverlay(subText);
 
     // Launch outward & forward over the cliff edge!
     fallVel.copy(fwdVec).multiplyScalar(Math.max(10, forwardVel * 0.85));
     fallVel.addScaledVector(rightVec, lateralVel * 0.9 - 7.5);
-    fallVel.y = 3.2; // slight launch arc before plunging!
+    fallVel.y = 3.2;
 
     fallSpin.set((Math.random() - 0.5) * 3.5, (Math.random() - 0.5) * 1.5, 2.8 + Math.random() * 2.2);
     fallCamPos.copy(camera.position);
-    fallBanner.classList.remove('hidden');
   }
 
   function spawnWaterSplash(pos, waterY = RIVER_LEVEL_Y) {
@@ -2079,7 +2089,7 @@
     if (btnFire) btnFire.classList.add('hidden');
     if (joyLabelEl) joyLabelEl.textContent = 'STEER';
     isFalling = false;
-    fallBanner.classList.add('hidden');
+    hideMarisOverlay();
     bankSkillChain();
     window.horizonAudio.stopEngine();
     nitroVignette.classList.remove('active');
@@ -2558,13 +2568,14 @@
           shakeTimer = 0.16;
           updateWantedHUD();
           if (playerHP <= 0) {
-            // Clean GTA Hospital / Maitighar Recovery — zero soft-lock!
+            // GTA "MARIS" dramatic screen + Maitighar recovery!
+            showMarisOverlay('मरिस् · SHOOTOUT MA PARIYO');
             playerHP = 100;
             wantedLevel = 0;
             updateWantedHUD();
             for (const n of npcs) n.aggro = false;
-            playerPos.set(10, 1.2, 115);
-            showQuip('WASTED — RECOVERED AT MAITIGHAR', '#fb7185');
+            playerPos.set(10, 0.55, 115);
+            setTimeout(hideMarisOverlay, 2400);
           }
         }
       }
@@ -2763,7 +2774,7 @@
         const f = roadFrames[nearestIdx];
         isFalling = false;
         splashed = false;
-        fallBanner.classList.add('hidden');
+        hideMarisOverlay();
         playerPos.copy(f.pos).addScaledVector(f.right, -3.5);
         playerPos.y = f.pos.y + 0.05;
         heading = Math.atan2(-f.tangent.x, -f.tangent.z);

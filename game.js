@@ -43,6 +43,23 @@
   const wmapTpBtn = document.getElementById('wmap-tp-btn');
   const wmapCloseBtn = document.getElementById('wmap-close-btn');
   const wmapDestList = document.getElementById('wmap-dest-list');
+  const btnPathao = document.getElementById('btn-pathao');
+  const btnTihar = document.getElementById('btn-tihar');
+  const btnPhoto = document.getElementById('btn-photo');
+  const btnRadio = document.getElementById('btn-radio');
+  const pathaoPill = document.getElementById('pathao-pill');
+  const pathaoRouteEl = document.getElementById('pathao-route');
+  const pathaoMetaEl = document.getElementById('pathao-meta');
+  const pathaoCancelBtn = document.getElementById('pathao-cancel');
+  const photoModeBar = document.getElementById('photo-mode-bar');
+  const btnPhotoExit = document.getElementById('btn-photo-exit');
+  const mSteerRow = document.getElementById('m-steer-row');
+  const onfootStick = document.getElementById('onfoot-stick');
+  const onfootKnob = document.getElementById('onfoot-knob');
+  const tuneEngineBtn = document.getElementById('tune-engine');
+  const tuneNitroBtn = document.getElementById('tune-nitro');
+  const tuneGripBtn = document.getElementById('tune-grip');
+  const tuneNeonBtn = document.getElementById('tune-neon');
   const questTitleEl = document.getElementById('quest-title');
   const questDescEl = document.getElementById('quest-desc');
   const questRewardEl = document.getElementById('quest-reward');
@@ -1350,7 +1367,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=14`,
+        `${url}?v=15`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1519,11 +1536,88 @@
   const HOOD_COLORS = {
     tesla_plaid: 0xc20a18,
     cybertruck: 0xb8bfc9,
-    scorpio: 0x161a24,
+    scorpio: 0xf1f5f9,
     micro: 0xf1f5f9,
     tata: 0xc72414,
     tipper: 0xeb900a,
+    sajha_bus: 0x0a7a3d,
+    ktm_taxi: 0xf1f5f9,
+    dio_scooter: 0x0a8ec7,
   };
+
+  // === Garage Tuning Upgrades (Saved in localStorage) + Neon Underglow + Dynamic Brake Lights ===
+  const KEY_TUNE = 'nepal_horizon_tune_v1';
+  let tuning = { engine: 1, nitro: 1, grip: 1, neon: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY_TUNE) || 'null');
+    if (saved) tuning = { ...tuning, ...saved };
+  } catch (_) {}
+
+  function saveTuning() {
+    localStorage.setItem(KEY_TUNE, JSON.stringify(tuning));
+    localStorage.setItem(KEY_BANK, String(totalBank));
+    refreshRecords();
+    refreshTuningUI();
+  }
+
+  // 3D Neon Underglow Plane + Dynamic Rear Brake Light Glow on playerBody
+  const neonTexCanvas = document.createElement('canvas');
+  neonTexCanvas.width = 64; neonTexCanvas.height = 64;
+  const nCtx = neonTexCanvas.getContext('2d');
+  const nGrad = nCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  nGrad.addColorStop(0.0, 'rgba(217, 70, 239, 0.92)');
+  nGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.55)');
+  nGrad.addColorStop(1.0, 'rgba(56, 189, 248, 0)');
+  nCtx.fillStyle = nGrad; nCtx.fillRect(0, 0, 64, 64);
+  const neonUnderglow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.4, 5.8),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(neonTexCanvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  neonUnderglow.rotation.x = -Math.PI / 2;
+  neonUnderglow.position.y = 0.06;
+  neonUnderglow.visible = tuning.neon;
+  playerRoot.add(neonUnderglow);
+
+  const brakeGlowMat = new THREE.MeshBasicMaterial({ color: 0xff1122, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const brakeGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.42), brakeGlowMat);
+  brakeGlowMesh.position.set(0, 0.86, 2.55);
+  playerBody.add(brakeGlowMesh);
+
+  function refreshTuningUI() {
+    const eCost = 1500 * tuning.engine;
+    const nCost = 1200 * tuning.nitro;
+    const gCost = 1200 * tuning.grip;
+    if (tuneEngineBtn) tuneEngineBtn.innerHTML = tuning.engine >= 5 ? 'ENGINE <em>MAX</em>' : `ENGINE Lv.${tuning.engine} <em>Rs.${eCost}</em>`;
+    if (tuneNitroBtn) tuneNitroBtn.innerHTML = tuning.nitro >= 5 ? 'NITRO <em>MAX</em>' : `NITRO Lv.${tuning.nitro} <em>Rs.${nCost}</em>`;
+    if (tuneGripBtn) tuneGripBtn.innerHTML = tuning.grip >= 5 ? 'GRIP <em>MAX</em>' : `GRIP Lv.${tuning.grip} <em>Rs.${gCost}</em>`;
+    if (tuneNeonBtn) {
+      tuneNeonBtn.innerHTML = `UNDERGLOW <em>${tuning.neon ? 'ON' : 'OFF'}</em>`;
+      tuneNeonBtn.classList.toggle('active', tuning.neon);
+    }
+    neonUnderglow.visible = tuning.neon;
+  }
+  refreshTuningUI();
+
+  function buyUpgrade(kind, baseCost) {
+    if (tuning[kind] >= 5) { showQuip(`${kind.toUpperCase()} ALREADY MAXED!`, '#fde047'); return; }
+    const cost = baseCost * tuning[kind];
+    if (totalBank < cost) { showQuip(`NEED Rs. ${cost.toLocaleString()} IN BANK!`, '#f87171'); return; }
+    totalBank -= cost;
+    tuning[kind]++;
+    saveTuning();
+    window.horizonAudio.playPathaoChime(true);
+    showQuip(`${kind.toUpperCase()} UPGRADED TO LV.${tuning[kind]}!`, '#4ade80');
+  }
+  if (tuneEngineBtn) tuneEngineBtn.addEventListener('click', () => buyUpgrade('engine', 1500));
+  if (tuneNitroBtn) tuneNitroBtn.addEventListener('click', () => buyUpgrade('nitro', 1200));
+  if (tuneGripBtn) tuneGripBtn.addEventListener('click', () => buyUpgrade('grip', 1200));
+  if (tuneNeonBtn) {
+    tuneNeonBtn.addEventListener('click', () => {
+      tuning.neon = !tuning.neon;
+      saveTuning();
+      window.horizonAudio.playPathaoChime(false);
+    });
+  }
 
   let activeVehicleMesh = null;
   let playerWheelMeshes = [];
@@ -1531,13 +1625,44 @@
 
   function applyCustomPaintToMesh(mesh, hex) {
     if (!mesh || hex === null) return;
-    const paintMats = ['TeslaUltraRed', 'StainlessSteel', 'ScorpioObsidian', 'HiacePearl', 'TataOrangeRed', 'TipperYellow', 'BikeTank'];
+    const paintMats = [
+      'TeslaUltraRed', 'TeslaCrimsonMetallic', 'StainlessSteel', 'BrushedSteel',
+      'ScorpioObsidian', 'ScorpioPearlWhite', 'HiacePearl', 'HiaceWhite',
+      'TataOrangeRed', 'TataCrimson', 'TipperYellow', 'SajhaGreen',
+      'TaxiWhite', 'DioMatteCyan', 'BikeTank',
+    ];
     mesh.traverse((obj) => {
       if (obj.isMesh && obj.material && paintMats.includes(obj.material.name)) {
         obj.material = obj.material.clone();
         obj.material.color.setHex(hex);
       }
     });
+  }
+
+  // === Solid Building & Landmark Collision Registry (Zero Driving Through Buildings!) ===
+  const solidObstacles = [];
+  function addObstacle(x, z, r) {
+    solidObstacles.push({ x, z, r });
+  }
+  function resolveObstacles(pos, entityRadius, isDriving) {
+    for (let i = 0; i < solidObstacles.length; i++) {
+      const o = solidObstacles[i];
+      const dx = pos.x - o.x;
+      const dz = pos.z - o.z;
+      const minD = o.r + entityRadius;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD && dSq > 0.0001) {
+        const d = Math.sqrt(dSq);
+        const push = minD - d + 0.08;
+        pos.x += (dx / d) * push;
+        pos.z += (dz / d) * push;
+        if (isDriving && Math.abs(forwardVel) > 6) {
+          forwardVel *= 0.45;
+          shakeTimer = Math.max(shakeTimer, 0.16);
+          window.horizonAudio.playCrash();
+        }
+      }
+    }
   }
 
   function mountPlayerVehicle(key) {
@@ -1554,14 +1679,29 @@
     const spec = CAR_SPECS[key];
     if (spec.isBike) {
       contactShadow.scale.set(0.42, 0.45, 1);
+      neonUnderglow.scale.set(0.45, 0.48, 1);
+      brakeGlowMesh.position.set(0, 0.78, 1.18);
+      brakeGlowMesh.scale.set(0.28, 0.65, 1);
     } else if (key === 'sajha_bus') {
       contactShadow.scale.set(1.22, 1.85, 1);
+      neonUnderglow.scale.set(1.22, 1.85, 1);
+      brakeGlowMesh.position.set(0, 1.10, 4.45);
+      brakeGlowMesh.scale.set(1.3, 1.3, 1);
     } else if (key === 'tata' || key === 'tipper') {
       contactShadow.scale.set(1.18, 1.48, 1);
+      neonUnderglow.scale.set(1.18, 1.48, 1);
+      brakeGlowMesh.position.set(0, 0.90, 3.65);
+      brakeGlowMesh.scale.set(1.2, 1.0, 1);
     } else if (key === 'ktm_taxi') {
       contactShadow.scale.set(0.82, 0.80, 1);
+      neonUnderglow.scale.set(0.82, 0.80, 1);
+      brakeGlowMesh.position.set(0, 0.72, 1.88);
+      brakeGlowMesh.scale.set(0.85, 0.85, 1);
     } else {
       contactShadow.scale.set(0.95, 1.0, 1);
+      neonUnderglow.scale.set(0.95, 1.0, 1);
+      brakeGlowMesh.position.set(0, 0.86, 2.55);
+      brakeGlowMesh.scale.set(1.0, 1.0, 1);
     }
     const zBack = spec.isBike ? 1.25 : key === 'sajha_bus' ? 4.4 : key === 'tata' || key === 'tipper' ? 3.8 : 2.65;
     flameMat.color.setHex(spec.isEV ? 0x38bdf8 : 0xff6b00);
@@ -1749,8 +1889,10 @@
       crosshairEl.classList.remove('hidden');
       if (btnExitEnter) btnExitEnter.textContent = 'ENTER';
       if (btnFire) btnFire.classList.remove('hidden');
-      if (joyLabelEl) joyLabelEl.textContent = 'MOVE';
-      showQuip('ON FOOT — [F] ENTER ANY CAR · CLICK/FIRE TO SHOOT', '#fde047');
+      if (mSteerRow) mSteerRow.classList.add('hidden');
+      if (onfootStick) onfootStick.classList.remove('hidden');
+      if (mobileSpeedEl) mobileSpeedEl.textContent = '0';
+      showQuip('ON FOOT — [F] ENTER ANY CAR · DRAG TO LOOK AROUND', '#fde047');
     } else {
       // On Foot -> Enter nearest parked or AI vehicle!
       const near = findNearbyVehicle(playerPos, 7.5);
@@ -1787,7 +1929,9 @@
       interactPromptEl.classList.add('hidden');
       if (btnExitEnter) btnExitEnter.textContent = 'EXIT';
       if (btnFire) btnFire.classList.add('hidden');
-      if (joyLabelEl) joyLabelEl.textContent = 'STEER';
+      if (mSteerRow) mSteerRow.classList.remove('hidden');
+      if (onfootStick) onfootStick.classList.add('hidden');
+      joySteer = 0; joyThrottle = 0;
       showQuip(`BOARDED ${CAR_SPECS[near.key].name.toUpperCase()}`, '#4ade80');
     }
   }
@@ -1948,6 +2092,7 @@
       bouddha.position.copy(bf.pos).addScaledVector(bf.right, 34);
       bouddha.scale.set(1.35, 1.35, 1.35);
       scene.add(bouddha);
+      addObstacle(bouddha.position.x, bouddha.position.z, 14);
 
       // 2. Tribhuvan International Airport beside Airport Road!
       const aChowk = getChowkById('airport');
@@ -1957,6 +2102,7 @@
       airport.position.copy(af.pos).addScaledVector(af.right, 44);
       airport.rotation.y = Math.atan2(af.tangent.x, af.tangent.z);
       scene.add(airport);
+      addObstacle(airport.position.x, airport.position.z, 18);
 
       // 3. Iconic PUMDIKOT LORD SHIVA STATUE on a Solid 3D Hilltop Plateau (safely offset from road!)
       const pChowk = getChowkById('pumdikot');
@@ -2004,10 +2150,12 @@
       const mandala = mandalaTpl.clone(true);
       mandala.position.set(10, 0.42, 115);
       scene.add(mandala);
+      addObstacle(10, 115, 7.5);
 
       const dharahara = dharaharaTpl.clone(true);
       dharahara.position.set(-28, 0.36, 22);
       scene.add(dharahara);
+      addObstacle(-28, 22, 6.5);
 
       // Populate Inner City Cross-Boulevards with Nepali Buildings & Trees (grounded flush at y=0.36, clear of junctions!)
       const junctions = [
@@ -2023,10 +2171,12 @@
           [-1, 1].forEach((side) => {
             const bp = f.pos.clone().addScaledVector(f.right, side * 16.8);
             if (junctions.some((j) => Math.hypot(bp.x - j.x, bp.z - j.z) < 36)) return;
-            const bldg = (i + (side > 0 ? 1 : 0)) % 3 === 0 ? treeTpl.clone(true) : i % 2 === 0 ? newari.clone(true) : modern.clone(true);
+            const isTree = (i + (side > 0 ? 1 : 0)) % 3 === 0;
+            const bldg = isTree ? treeTpl.clone(true) : i % 2 === 0 ? newari.clone(true) : modern.clone(true);
             bldg.position.set(bp.x, 0.36, bp.z); // Flush on valley ground — ZERO floating!
             bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
             scene.add(bldg);
+            addObstacle(bp.x, bp.z, isTree ? 1.8 : 5.2);
           });
         }
       }
@@ -2078,6 +2228,7 @@
             bldg.position.set(bp.x, Math.min(f.pos.y - 0.1, 0.36), bp.z); // Flush grounded!
             bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
             scene.add(bldg);
+            addObstacle(bp.x, bp.z, 5.2);
           });
         } else if (f.region === 'pokhara') {
           // Pokhara Lakeside Resorts on Right (+right) leaving Phewa Lake wide open on Left!
@@ -2087,6 +2238,7 @@
             hotel.position.copy(hp);
             hotel.rotation.y = angleY + Math.PI;
             scene.add(hotel);
+            addObstacle(hp.x, hp.z, 5.8);
           } else if (i % 6 === 0) {
             // Lush Pumdikot hillside trees (keep clear around Shiva statue!)
             const nearShiva = Math.abs(f.u - pChowk.u) < 0.025;
@@ -2137,6 +2289,7 @@
       pashu.position.set(222, 0.36, -45);
       pashu.scale.set(1.25, 1.25, 1.25);
       scene.add(pashu);
+      addObstacle(222, -45, 11);
 
       // Swayambhunath (Monkey Temple) Hilltop Stupa beside Swayambhu Chowk!
       const swChowk = getChowkById('swayambhu');
@@ -2146,6 +2299,7 @@
       swayambhu.position.y = 0.36;
       swayambhu.scale.set(1.25, 1.25, 1.25);
       scene.add(swayambhu);
+      addObstacle(swayambhu.position.x, swayambhu.position.z, 12);
 
       // Patan Durbar Square / Krishna Mandir on Lalitpur / Satdobato Ring Road!
       const stChowk = getChowkById('satdobato');
@@ -2154,10 +2308,14 @@
       patan.position.copy(stf.pos).addScaledVector(stf.right, -32);
       patan.scale.set(1.2, 1.2, 1.2);
       scene.add(patan);
+      addObstacle(patan.position.x, patan.position.z, 10);
 
       mountPlayerVehicle(selectedVehicle);
       spawnAITraffic();
       spawnNPCs();
+      spawnInnerCityTraffic();
+      initPoliceChasePatrol();
+      initTiharFestivalLights();
       if (loadingOverlay) {
         loadingOverlay.classList.add('fade-out');
         setTimeout(() => loadingOverlay.remove(), 450);
@@ -2495,11 +2653,17 @@
       btnMute.textContent = muted ? 'MUTE' : 'SFX';
     }
     if (k === 'v' && state === 'playing') openGarage();
+    if (k === 'g' && state === 'playing') togglePathaoRide();
+    if (k === 'l' && state === 'playing') toggleTiharLights();
+    if (k === 'p' && state === 'playing') togglePhotoMode();
     if (e.key === 'Tab' && state === 'playing') {
       e.preventDefault();
       toggleWorldMap();
     }
-    if (e.key === 'Escape' && isWorldMapOpen) closeWorldMap();
+    if (e.key === 'Escape') {
+      if (isWorldMapOpen) closeWorldMap();
+      if (isPhotoMode) togglePhotoMode();
+    }
     if (k === 'f' && state === 'playing') toggleExitEnterVehicle();
     if (k === 'e' && state === 'playing' && playerMode === 'onfoot') firePlayerGun();
     if (k === '1' && state === 'playing') teleportToRegion('kathmandu');
@@ -2508,8 +2672,12 @@
     if (k === '4' && state === 'playing') teleportToRegion('pokhara');
   });
 
-  // === GTA 360° Touch-Drag & Mouse-Drag Camera Look (On Foot & Free Look!) ===
-  let onFootPitch = 0.08; // Vertical look pitch (-0.42 down to +0.52 up)
+  // === GTA 360° Touch-Drag & Mouse-Drag Camera Look (On Foot, Driving Orbit & Photo Mode!) ===
+  let onFootPitch = 0.08;
+  let driveOrbitYaw = 0;
+  let driveOrbitPitch = 0.14;
+  let driveOrbitIdle = 0;
+  let isPhotoMode = false;
   let lookPointerId = null;
   let lookLastX = 0;
   let lookLastY = 0;
@@ -2517,26 +2685,29 @@
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
     if (state !== 'playing' || isWorldMapOpen) return;
-    if (playerMode === 'onfoot') {
-      lookPointerId = e.pointerId;
-      lookLastX = e.clientX;
-      lookLastY = e.clientY;
-      lookDragDist = 0;
-      try { renderer.domElement.setPointerCapture(e.pointerId); } catch (_) {}
-    }
+    lookPointerId = e.pointerId;
+    lookLastX = e.clientX;
+    lookLastY = e.clientY;
+    lookDragDist = 0;
+    try { renderer.domElement.setPointerCapture(e.pointerId); } catch (_) {}
   });
 
   renderer.domElement.addEventListener('pointermove', (e) => {
     if (lookPointerId === null || e.pointerId !== lookPointerId) return;
-    if (state !== 'playing' || playerMode !== 'onfoot') return;
+    if (state !== 'playing' || isWorldMapOpen) return;
     const dx = e.clientX - lookLastX;
     const dy = e.clientY - lookLastY;
     lookLastX = e.clientX;
     lookLastY = e.clientY;
     lookDragDist += Math.hypot(dx, dy);
-    // Smooth 360° horizontal yaw + vertical pitch look (works identically on phone touch & desktop mouse!)
-    heading -= dx * 0.0065;
-    onFootPitch = Math.max(-0.42, Math.min(0.55, onFootPitch + dy * 0.0045));
+    if (isPhotoMode || playerMode === 'driving') {
+      driveOrbitYaw -= dx * 0.0065;
+      driveOrbitPitch = Math.max(-0.18, Math.min(0.68, driveOrbitPitch + dy * 0.0045));
+      driveOrbitIdle = 2.4;
+    } else if (playerMode === 'onfoot') {
+      heading -= dx * 0.0065;
+      onFootPitch = Math.max(-0.42, Math.min(0.55, onFootPitch + dy * 0.0045));
+    }
   });
 
   function endLookDrag(e) {
@@ -2544,8 +2715,7 @@
     const wasTap = lookDragDist < 10;
     lookPointerId = null;
     try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (_) {}
-    // Quick click/tap on desktop shoots; drag rotates camera angle cleanly without misfiring!
-    if (wasTap && e.button === 0 && !isMobileMode && state === 'playing' && playerMode === 'onfoot') {
+    if (wasTap && e.button === 0 && !isMobileMode && !isPhotoMode && state === 'playing' && playerMode === 'onfoot') {
       firePlayerGun();
     }
   }
@@ -2611,62 +2781,165 @@
     });
   }
 
-  // === Multi-Touch Analog Mobile Steering Joystick ===
-  const joyZone = document.getElementById('joystick-zone');
-  const joyKnob = document.getElementById('joystick-knob');
+  // === Smart On-Foot Mobile 360° Walking Thumbstick ===
   let joyPointerId = null;
   let joyCenterX = 0;
   let joyCenterY = 0;
-  const JOY_MAX_R = 44;
+  const JOY_MAX_R = 38;
 
-  function updateJoystick(clientX, clientY) {
+  function updateOnFootStick(clientX, clientY) {
     const dx = clientX - joyCenterX;
     const dy = clientY - joyCenterY;
-    const dist = Math.hypot(dx, dy);
-    const clampedDist = Math.min(JOY_MAX_R, dist);
+    const clamped = Math.min(JOY_MAX_R, Math.hypot(dx, dy));
     const ang = Math.atan2(dy, dx);
-    const kx = Math.cos(ang) * clampedDist;
-    const ky = Math.sin(ang) * clampedDist;
-    if (joyKnob) joyKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
-
+    const kx = Math.cos(ang) * clamped;
+    const ky = Math.sin(ang) * clamped;
+    if (onfootKnob) onfootKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
     const rawX = kx / JOY_MAX_R;
     const rawY = -ky / JOY_MAX_R;
-    joySteer = Math.abs(rawX) < 0.06 ? 0 : Math.max(-1, Math.min(1, rawX));
-    joyThrottle = Math.abs(rawY) < 0.12 ? 0 : Math.max(-1, Math.min(1, rawY));
+    joySteer = Math.abs(rawX) < 0.08 ? 0 : Math.max(-1, Math.min(1, rawX));
+    joyThrottle = Math.abs(rawY) < 0.08 ? 0 : Math.max(-1, Math.min(1, rawY));
   }
 
-  function resetJoystick() {
+  function resetOnFootStick() {
     joyPointerId = null;
     joySteer = 0;
     joyThrottle = 0;
-    if (joyKnob) {
-      joyKnob.style.transform = 'translate(0px, 0px)';
-      joyKnob.classList.remove('active');
-    }
+    if (onfootKnob) onfootKnob.style.transform = 'translate(0px, 0px)';
   }
 
-  if (joyZone) {
-    joyZone.addEventListener('pointerdown', (e) => {
+  if (onfootStick) {
+    onfootStick.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       joyPointerId = e.pointerId;
-      joyZone.setPointerCapture(e.pointerId);
-      const rect = joyZone.getBoundingClientRect();
+      try { onfootStick.setPointerCapture(e.pointerId); } catch (_) {}
+      const rect = onfootStick.getBoundingClientRect();
       joyCenterX = rect.left + rect.width / 2;
       joyCenterY = rect.top + rect.height / 2;
-      if (joyKnob) joyKnob.classList.add('active');
-      updateJoystick(e.clientX, e.clientY);
+      updateOnFootStick(e.clientX, e.clientY);
     });
-    joyZone.addEventListener('pointermove', (e) => {
+    onfootStick.addEventListener('pointermove', (e) => {
       if (e.pointerId !== joyPointerId) return;
       e.preventDefault();
-      updateJoystick(e.clientX, e.clientY);
+      updateOnFootStick(e.clientX, e.clientY);
     });
-    joyZone.addEventListener('pointerup', (e) => {
-      if (e.pointerId === joyPointerId) resetJoystick();
+    onfootStick.addEventListener('pointerup', (e) => { if (e.pointerId === joyPointerId) resetOnFootStick(); });
+    onfootStick.addEventListener('pointercancel', (e) => { if (e.pointerId === joyPointerId) resetOnFootStick(); });
+  }
+
+  // === PATHAO / INDRIVE RIDE-HAILING SYSTEM, TIHAR LIGHTS, POLICE CHASE & PHOTO MODE ===
+  let activePathao = null; // { dest, timer, fare }
+  function startPathaoRide() {
+    const curCh = getNearestChowk(roadFrames[nearestIdx].u);
+    const candidates = CHOWKS.filter((c) => c.id !== curCh.id && c.worldPos);
+    const dest = candidates[Math.floor(Math.random() * candidates.length)];
+    const distM = playerPos.distanceTo(dest.worldPos);
+    const fare = Math.max(1500, Math.round((distM / 100) * 320 / 100) * 100);
+    const timeLimit = Math.max(40, Math.round(distM / 14) + 25);
+    activePathao = { dest, timer: timeLimit, fare };
+    setGpsWaypoint(dest.worldPos.x, dest.worldPos.z, `PATHAO: ${dest.en}`, dest.np);
+    if (pathaoPill) pathaoPill.classList.remove('hidden');
+    if (pathaoRouteEl) pathaoRouteEl.textContent = `DROP: ${dest.en}`;
+    if (btnPathao) btnPathao.classList.add('active');
+    window.horizonAudio.playPathaoChime(false);
+    showQuip(`PATHAO RIDE ACCEPTED → ${dest.en} (+Rs. ${fare.toLocaleString()})`, '#4ade80');
+  }
+  function cancelPathaoRide(silent = false) {
+    activePathao = null;
+    if (pathaoPill) pathaoPill.classList.add('hidden');
+    if (btnPathao) btnPathao.classList.remove('active');
+    if (!silent) showQuip('PATHAO RIDE CANCELLED', '#fca5a5');
+  }
+  function togglePathaoRide() {
+    if (activePathao) cancelPathaoRide();
+    else startPathaoRide();
+  }
+  if (btnPathao) btnPathao.addEventListener('click', togglePathaoRide);
+  if (pathaoCancelBtn) pathaoCancelBtn.addEventListener('click', () => cancelPathaoRide());
+
+  // Tihar Festival Marigold Fairy Lights + Floating Sky Lanterns
+  let isTiharMode = false;
+  const tiharGroup = new THREE.Group();
+  const tiharLanterns = [];
+  tiharGroup.visible = false;
+  scene.add(tiharGroup);
+
+  function initTiharFestivalLights() {
+    const colors = [0xffa500, 0xfacc15, 0xf43f5e, 0xfb923c];
+    const bulbGeo = new THREE.SphereGeometry(0.45, 6, 6);
+    for (let i = 0; i < 65; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+      const lantern = new THREE.Mesh(bulbGeo, mat);
+      const ang = (i / 65) * Math.PI * 2;
+      const rad = 40 + (i * 23) % 270;
+      const baseY = 8 + (i * 7) % 38;
+      lantern.position.set(Math.cos(ang) * rad, baseY, 20 + Math.sin(ang) * rad);
+      tiharGroup.add(lantern);
+      tiharLanterns.push({ mesh: lantern, baseY, phase: i * 0.7, speed: 0.9 + (i % 4) * 0.35 });
+    }
+  }
+  function toggleTiharLights() {
+    isTiharMode = !isTiharMode;
+    tiharGroup.visible = isTiharMode;
+    if (btnTihar) btnTihar.classList.toggle('active', isTiharMode);
+    if (isTiharMode && currentTimeKey !== 'night') applyTimeOfDay('night');
+    showQuip(isTiharMode ? 'HAPPY TIHAR! FESTIVAL LIGHTS & LANTERNS ON 🪔' : 'TIHAR LIGHTS OFF', '#fbbf24');
+  }
+  if (btnTihar) btnTihar.addEventListener('click', toggleTiharLights);
+
+  // Cinematic Photo Mode
+  function togglePhotoMode() {
+    if (state !== 'playing') return;
+    isPhotoMode = !isPhotoMode;
+    hud.classList.toggle('hidden', isPhotoMode);
+    minimapWrap.classList.toggle('hidden', isPhotoMode);
+    if (asphaltMobile) asphaltMobile.classList.toggle('hidden', isPhotoMode);
+    if (!isMobileMode) tachometer.classList.toggle('hidden', isPhotoMode || playerMode === 'onfoot');
+    if (photoModeBar) photoModeBar.classList.toggle('hidden', !isPhotoMode);
+    if (isPhotoMode) {
+      driveOrbitYaw = 0.65;
+      driveOrbitPitch = 0.16;
+    }
+  }
+  if (btnPhoto) btnPhoto.addEventListener('click', togglePhotoMode);
+  if (btnPhotoExit) btnPhotoExit.addEventListener('click', togglePhotoMode);
+  if (btnRadio) {
+    btnRadio.addEventListener('click', () => {
+      const on = window.horizonAudio.toggleRadio();
+      btnRadio.classList.toggle('active', on);
+      btnRadio.textContent = on ? 'RADIO ON' : 'RADIO';
+      showQuip(on ? 'NEPALI HIGHWAY LO-FI RADIO ON 🎵' : 'RADIO OFF', '#38bdf8');
     });
-    joyZone.addEventListener('pointercancel', (e) => {
-      if (e.pointerId === joyPointerId) resetJoystick();
+  }
+
+  // Inner-City Boulevard AI Traffic + Active Police Patrol Chase Vehicle
+  const innerCityAI = [];
+  function spawnInnerCityTraffic() {
+    const cityKeys = ['ktm_taxi', 'dio_scooter', 'micro', 'scorpio'];
+    extraRoads.forEach((road, rIdx) => {
+      const k = cityKeys[rIdx % cityKeys.length];
+      const tpl = vehicleTemplates[k];
+      if (!tpl || !road.frames.length) return;
+      const mesh = tpl.clone(true);
+      scene.add(mesh);
+      innerCityAI.push({ road, t: 0.15 + rIdx * 0.2, dir: 1, mesh, key: k, radius: CAR_SPECS[k].radius });
     });
+  }
+
+  let policePatrol = null;
+  function initPoliceChasePatrol() {
+    const tpl = vehicleTemplates.scorpio;
+    if (!tpl) return;
+    const mesh = tpl.clone(true);
+    applyCustomPaintToMesh(mesh, 0x0f2547);
+    const redL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.22), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    redL.position.set(-0.32, 2.02, -0.2);
+    const blueL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.22), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+    blueL.position.set(0.32, 2.02, -0.2);
+    mesh.add(redL, blueL);
+    mesh.visible = false;
+    scene.add(mesh);
+    policePatrol = { mesh, pos: new THREE.Vector3(), heading: 0, redL, blueL, active: false };
   }
 
   document.querySelectorAll('.car-card').forEach((card) => {
@@ -3212,10 +3485,111 @@
 
   const clock = new THREE.Clock();
 
+  let wheeliePitch = 0;
+  let wasNitroPrev = false;
+
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(0.035, clock.getDelta());
+
+    // Pause world simulation cleanly when Full-Screen GPS Map or Photo Mode is open!
+    if (isWorldMapOpen) {
+      renderer.render(scene, camera);
+      return;
+    }
+    if (isPhotoMode) {
+      const orbitDist = (CAR_SPECS[selectedVehicle]?.camDist || 7.5) * 0.95;
+      const totalYaw = heading + driveOrbitYaw;
+      const ox = Math.sin(totalYaw) * Math.cos(driveOrbitPitch) * orbitDist;
+      const oz = Math.cos(totalYaw) * Math.cos(driveOrbitPitch) * orbitDist;
+      const oy = 1.6 + Math.sin(driveOrbitPitch) * orbitDist;
+      camera.position.set(playerPos.x + ox, playerPos.y + Math.max(0.8, oy), playerPos.z + oz);
+      camera.lookAt(playerPos.x, playerPos.y + 1.15, playerPos.z);
+      renderer.render(scene, camera);
+      return;
+    }
+
     roadTime += dt;
+
+    // Animate Tihar Floating Sky Lanterns when enabled!
+    if (isTiharMode) {
+      for (const l of tiharLanterns) {
+        l.mesh.position.y += l.speed * dt;
+        l.mesh.position.x += Math.sin(roadTime * 0.7 + l.phase) * 0.4 * dt;
+        if (l.mesh.position.y > 58) l.mesh.position.y = 8;
+      }
+    }
+
+    // Animate Inner-City Boulevard AI Cruisers (Kathmandu cross-city traffic!)
+    for (const ci of innerCityAI) {
+      const nF = ci.road.frames.length;
+      if (nF < 2) continue;
+      ci.t += ci.dir * 0.045 * dt;
+      if (ci.t >= 0.96) { ci.t = 0.96; ci.dir = -1; }
+      else if (ci.t <= 0.04) { ci.t = 0.04; ci.dir = 1; }
+      const idx = Math.floor(ci.t * (nF - 1));
+      const cf = ci.road.frames[idx];
+      const lat = ci.dir === 1 ? -3.0 : 3.0;
+      ci.mesh.position.copy(cf.pos).addScaledVector(cf.right, lat);
+      ci.mesh.position.y = cf.pos.y + ci.road.yBias;
+      ci.mesh.rotation.y = Math.atan2(cf.tangent.x * ci.dir, cf.tangent.z * ci.dir) + Math.PI;
+    }
+
+    // Active Nepal Police Patrol Chase SUV when Wanted!
+    if (policePatrol && state === 'playing') {
+      if (wantedLevel > 0) {
+        if (!policePatrol.active) {
+          policePatrol.active = true;
+          policePatrol.mesh.visible = true;
+          policePatrol.pos.copy(playerPos).add(new THREE.Vector3(-Math.sin(heading) * -36, 0, -Math.cos(heading) * -36));
+        }
+        const toPx = playerPos.x - policePatrol.pos.x;
+        const toPz = playerPos.z - policePatrol.pos.z;
+        const dP = Math.hypot(toPx, toPz);
+        if (dP > 9) {
+          const chaseSpd = Math.min(34, 18 + wantedLevel * 3.5);
+          policePatrol.pos.x += (toPx / dP) * chaseSpd * dt;
+          policePatrol.pos.z += (toPz / dP) * chaseSpd * dt;
+          policePatrol.pos.y = playerPos.y;
+          policePatrol.heading = Math.atan2(-toPx, -toPz);
+        }
+        if (dP > 130) {
+          policePatrol.pos.copy(playerPos).add(new THREE.Vector3(Math.sin(heading) * 34, 0, Math.cos(heading) * 34));
+        }
+        policePatrol.mesh.position.copy(policePatrol.pos);
+        policePatrol.mesh.rotation.y = policePatrol.heading;
+        const flash = Math.floor(roadTime * 10) % 2 === 0;
+        policePatrol.redL.visible = flash;
+        policePatrol.blueL.visible = !flash;
+      } else if (policePatrol.active) {
+        policePatrol.active = false;
+        policePatrol.mesh.visible = false;
+      }
+    }
+
+    // Active Pathao / InDrive Ride Countdown & Completion
+    if (activePathao && state === 'playing') {
+      activePathao.timer -= dt;
+      const dDrop = playerPos.distanceTo(activePathao.dest.worldPos);
+      if (pathaoMetaEl) {
+        pathaoMetaEl.textContent = `TIME ${Math.max(0, Math.ceil(activePathao.timer))}s · ${(dDrop / 1000).toFixed(2)} km · +Rs. ${activePathao.fare.toLocaleString()}`;
+      }
+      if (dDrop < 32) {
+        const earned = activePathao.fare;
+        rupees += earned;
+        totalBank += earned;
+        localStorage.setItem(KEY_BANK, String(totalBank));
+        refreshRecords();
+        window.horizonAudio.playPathaoChime(true);
+        showQuip(`PATHAO 5★ DROP-OFF! +Rs. ${earned.toLocaleString()} 🎉`, '#4ade80');
+        cancelPathaoRide(true);
+        clearGpsWaypoint();
+      } else if (activePathao.timer <= 0) {
+        showQuip('PATHAO RIDE TIMED OUT — TRY AGAIN!', '#f87171');
+        cancelPathaoRide(true);
+        clearGpsWaypoint();
+      }
+    }
 
     // Animate Trishuli River current smoothly
     riverTex.offset.y -= dt * 0.14;
@@ -3231,8 +3605,9 @@
       if (ai.hitCooldown > 0) ai.hitCooldown -= dt;
       if (ai.stunTimer > 0) ai.stunTimer = Math.max(0, ai.stunTimer - dt);
 
-      // AI slows dramatically while stunned from a crash, then smoothly recovers
-      const speedMult = ai.stunTimer > 0 ? 0.18 : 1.0;
+      // AI slows dramatically while stunned from a crash, OR brakes politely if player is directly ahead!
+      const dToPlayerAhead = Math.hypot(ai.mesh.position.x - playerPos.x, ai.mesh.position.z - playerPos.z);
+      const speedMult = ai.stunTimer > 0 ? 0.18 : (state === 'playing' && dToPlayerAhead < 14 && Math.abs(forwardVel) < 4 ? 0.22 : 1.0);
       ai.u = (ai.u + ai.speedU * speedMult * dt + 1) % 1;
 
       // Integrate knockback physics (damped spring back to lane — only when clear of player!)
@@ -3517,6 +3892,7 @@
       const walkSpeed = (isSprint ? 11.5 : 6.8) * moveInput;
       _fwd.set(-Math.sin(heading), 0, -Math.cos(heading));
       playerPos.addScaledVector(_fwd, walkSpeed * dt);
+      resolveObstacles(playerPos, 0.55, false);
 
       // Keep smooth ground height on any road or valley floor
       nearestIdx = findNearestFrame(playerPos, nearestIdx);
@@ -3662,8 +4038,11 @@
       ? Math.min(1.0, Math.max(0.12, speedFrac))
       : Math.min(1.0, Math.max(0.15, (speedFrac - gMin) / Math.max(0.05, gMax - gMin)));
 
+    const engineMult = 1 + (tuning.engine - 1) * 0.08;
+    const nitroMult = 1 + (tuning.nitro - 1) * 0.07;
+    const gripMult = 1 + (tuning.grip - 1) * 0.07;
     const torqueCurve = spec.isEV ? 1.0 : 0.68 + 0.44 * Math.sin(rpmNorm * Math.PI * 0.9);
-    const activeMaxMs = maxSpeedMs * (isNitro ? 1.08 : 1.0);
+    const activeMaxMs = maxSpeedMs * engineMult * (isNitro ? 1.08 * nitroMult : 1.0);
 
     let driveForce = 0;
     let brakeForce = 0;
@@ -3672,11 +4051,11 @@
       if (forwardVel < activeMaxMs) {
         // Smoothly taper drive force as approaching vehicle's true top speed limit
         const limiter = Math.max(0, 1 - Math.pow(forwardVel / activeMaxMs, 6));
-        driveForce = spec.engineForce * torqueCurve * (isNitro ? 1.55 : 1.0) * (0.15 + 0.85 * limiter);
+        driveForce = spec.engineForce * engineMult * torqueCurve * (isNitro ? 1.55 * nitroMult : 1.0) * (0.15 + 0.85 * limiter);
       }
     } else if (keys.brake) {
       if (forwardVel > 1.0) {
-        brakeForce = spec.brakeForce;
+        brakeForce = spec.brakeForce * gripMult;
       } else {
         driveForce = -spec.engineForce * 0.42;
         if (forwardVel < -11) driveForce = 0;
@@ -3717,7 +4096,7 @@
     const isDrifting = keys.drift && absSpeed > 11 && (Math.abs(steerInput) > 0 || Math.abs(lateralVel) > 2.2);
     const wetGripMult = isRaining ? 0.82 : 1.0;
     const surfaceGripMult = (isOffRoad ? spec.offroadGrip : isMuglinGravel ? 0.88 : 1.0) * wetGripMult;
-    const activeGrip = (isDrifting ? spec.driftGrip : spec.grip) * surfaceGripMult;
+    const activeGrip = (isDrifting ? spec.driftGrip : spec.grip) * surfaceGripMult * gripMult;
 
     const speedTurnScale = Math.min(1, absSpeed / 6.5) * Math.sign(forwardVel || 1);
     const yawRate = -steerAngle * spec.steerRate * speedTurnScale * (isDrifting ? 1.32 : 1.0);
@@ -3733,6 +4112,7 @@
     _right.set(Math.cos(heading), 0, -Math.sin(heading));
     playerPos.addScaledVector(_fwd, forwardVel * dt);
     playerPos.addScaledVector(_right, lateralVel * dt);
+    resolveObstacles(playerPos, spec.radius, true);
 
     // Smooth Interpolated Ground Elevation (Fixes hill-climb stepping glitch + supports inner city free-roam!)
     let targetY;
@@ -3903,10 +4283,22 @@
       : Math.max(-0.13, Math.min(0.13, yawRate * (absSpeed / 22) * spec.rollFactor));
     bodyRoll += (targetRoll - bodyRoll) * (1 - Math.exp(-9 * dt));
 
+    // Bike Wheelie Physics + Exhaust Backfire Pop + Dynamic Red Brake Lights!
+    const targetWheelie = (spec.isBike && isNitro && speedKmh > 25 && speedKmh < 140) ? 0.34 : 0;
+    wheeliePitch += (targetWheelie - wheeliePitch) * (1 - Math.exp(-7 * dt));
+    if (spec.isBike && wheeliePitch > 0.16) {
+      addSkill(135 * dt, 'KATHMANDU WHEELIE! 🏍️');
+    }
+    if (wasNitroPrev && !isNitro && spec.isBike && speedKmh > 45) {
+      window.horizonAudio.playExhaustPop();
+    }
+    wasNitroPrev = isNitro;
+    brakeGlowMat.opacity = (keys.brake || isDrifting) ? 0.85 : 0.0;
+
     playerRoot.position.copy(playerPos);
     playerRoot.rotation.set(0, heading + slipAngle, 0);
     playerBody.position.y = suspY + roadBump;
-    playerBody.rotation.set(bodyPitch, 0, bodyRoll);
+    playerBody.rotation.set(bodyPitch + wheeliePitch, 0, bodyRoll);
 
     const wheelDelta = (forwardVel / spec.wheelRadius) * dt;
     for (const w of playerWheelMeshes) w.rotation.x -= wheelDelta;
@@ -3987,10 +4379,28 @@
       camera.updateProjectionMatrix();
 
       const distMult = mode === 'FAR' ? 1.32 : 1.0;
-      _camTarget.copy(playerPos).addScaledVector(_fwd, -spec.camDist * distMult);
-      _camTarget.y += (spec.camHeight + 0.65) * distMult + suspY * 0.25;
-      _lookTarget.copy(playerPos).addScaledVector(_fwd, 26);
-      _lookTarget.y += 1.8;
+      if (driveOrbitIdle > 0) {
+        driveOrbitIdle -= dt;
+      } else {
+        driveOrbitYaw *= Math.exp(-4.5 * dt);
+        driveOrbitPitch += (0.14 - driveOrbitPitch) * (1 - Math.exp(-4.5 * dt));
+      }
+      if (Math.abs(driveOrbitYaw) > 0.02) {
+        const orbitR = spec.camDist * distMult;
+        const orbAng = heading + driveOrbitYaw;
+        _camTarget.set(
+          playerPos.x + Math.sin(orbAng) * orbitR,
+          playerPos.y + (spec.camHeight + 0.65) * distMult + Math.sin(driveOrbitPitch) * 2.4,
+          playerPos.z + Math.cos(orbAng) * orbitR
+        );
+        _lookTarget.copy(playerPos);
+        _lookTarget.y += 1.4;
+      } else {
+        _camTarget.copy(playerPos).addScaledVector(_fwd, -spec.camDist * distMult);
+        _camTarget.y += (spec.camHeight + 0.65) * distMult + suspY * 0.25;
+        _lookTarget.copy(playerPos).addScaledVector(_fwd, 26);
+        _lookTarget.y += 1.8;
+      }
 
       if (shakeTimer > 0) {
         _camTarget.x += (Math.random() - 0.5) * 0.2;

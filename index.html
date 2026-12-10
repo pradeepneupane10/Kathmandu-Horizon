@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>KATHMANDU HORIZON — Asphalt Nepal Edition</title>
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=15" />
 </head>
 <body>
   <div id="viewport">
@@ -88,6 +88,10 @@
       <div class="hud-right">
         <div class="hud-tools">
           <button id="btn-map" class="hud-btn map-btn" title="Open GPS Map (Tab)">MAP</button>
+          <button id="btn-pathao" class="hud-btn pathao-btn" title="Pathao Ride Mission (G)">PATHAO</button>
+          <button id="btn-tihar" class="hud-btn" title="Tihar Lights & Lanterns (L)">TIHAR</button>
+          <button id="btn-photo" class="hud-btn" title="Photo Mode (P)">PHOTO</button>
+          <button id="btn-radio" class="hud-btn" title="Nepali Radio">RADIO</button>
           <button id="btn-garage-hud" class="hud-btn" title="Garage (V)">GARAGE</button>
           <button id="btn-cam" class="hud-btn" title="Camera (C)">CHASE</button>
           <button id="btn-time" class="hud-btn" title="Time (T)">SUNSET</button>
@@ -174,18 +178,37 @@
     <div id="interact-prompt" class="hidden">PRESS [F] TO ENTER VEHICLE</div>
     <div id="quip-layer"></div>
 
+    <!-- Pathao / InDrive Live Ride Banner -->
+    <div id="pathao-pill" class="pathao-pill hidden">
+      <div class="pathao-badge">PATHAO 5★</div>
+      <div class="pathao-info">
+        <div id="pathao-route" class="pathao-route">DROP: POKHARA LAKESIDE</div>
+        <div id="pathao-meta" class="pathao-meta">TIME 45s · FARE +Rs. 2,500</div>
+      </div>
+      <button id="pathao-cancel" class="pathao-cancel" title="Cancel Ride">✕</button>
+    </div>
+
+    <!-- Cinematic Photo Mode Overlay Bar -->
+    <div id="photo-mode-bar" class="photo-mode-bar hidden">
+      <span>PHOTO MODE · DRAG TO ORBIT AROUND YOUR RIDE</span>
+      <button id="btn-photo-exit" class="wmap-btn close">EXIT PHOTO</button>
+    </div>
+
     <!-- Clean, Minimal, Thumb-Friendly Mobile Touch Controls -->
     <div id="asphalt-mobile" class="hidden">
-      <!-- Bottom-Left: Steer Left / Right + Compact GTA Exit -->
+      <!-- Bottom-Left: Steer Left / Right (Driving) OR 360° Thumbstick (On-Foot) + Compact GTA Exit -->
       <div class="asp-left-cluster">
         <button id="m-exit" class="asp-mini-btn accent" aria-label="Exit or Enter Vehicle">EXIT</button>
-        <div class="asp-steer-row">
+        <div id="m-steer-row" class="asp-steer-row">
           <button id="m-left" class="asp-steer-btn" aria-label="Steer Left">
             <svg viewBox="0 0 24 24"><path d="M15.4 7.4L10.8 12l4.6 4.6L14 18l-6-6 6-6z" fill="currentColor"/></svg>
           </button>
           <button id="m-right" class="asp-steer-btn" aria-label="Steer Right">
             <svg viewBox="0 0 24 24"><path d="M8.6 16.6L13.2 12 8.6 7.4 10 6l6 6-6 6z" fill="currentColor"/></svg>
           </button>
+        </div>
+        <div id="onfoot-stick" class="onfoot-stick hidden" aria-label="Walk Joystick">
+          <div id="onfoot-knob" class="onfoot-knob"></div>
         </div>
       </div>
 
@@ -248,6 +271,16 @@
             </div>
           </div>
           <button id="btn-start" class="launch-btn">PLAY</button>
+        </div>
+
+        <!-- Garage Tuning Shop & Authentic Nepali License Plate -->
+        <div class="tune-row">
+          <span class="dock-label">TUNING</span>
+          <button id="tune-engine" class="tune-btn">ENGINE Lv.1 <em>Rs. 1,500</em></button>
+          <button id="tune-nitro" class="tune-btn">NITRO Lv.1 <em>Rs. 1,200</em></button>
+          <button id="tune-grip" class="tune-btn">GRIP Lv.1 <em>Rs. 1,200</em></button>
+          <button id="tune-neon" class="tune-btn">UNDERGLOW <em>OFF</em></button>
+          <span class="nepal-plate" title="Bagmati Province License Plate">बा ९९ प २०८१ · BA 99 PA 2081</span>
         </div>
 
         <div class="car-rail">
@@ -341,7 +374,7 @@
 
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
-  <script src="audio.js?v=14"></script>
-  <script src="game.js?v=14"></script>
+  <script src="audio.js?v=15"></script>
+  <script src="game.js?v=15"></script>
 </body>
 </html>

@@ -354,6 +354,103 @@ class HorizonAudio {
     chime.start(now);
     chime.stop(now + 1.4);
   }
+
+  // Realistic Bike Exhaust Downshift / Off-Nitro Backfire Pop!
+  playExhaustPop() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (let p = 0; p < 2; p++) {
+      const t = now + p * 0.085;
+      const bufSize = Math.floor(ctx.sampleRate * 0.06);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.2));
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.value = 620;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.24 - p * 0.06, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(ctx.destination);
+      src.start(t);
+    }
+  }
+
+  // Pleasant Pathao / InDrive Ride Notification & Drop-Off Chime
+  playPathaoChime(success = false) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = success ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880.0];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.085;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.12, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    });
+  }
+
+  // Procedural Nepali Pentatonic Lo-Fi Highway Radio (Zero External Downloads!)
+  toggleRadio() {
+    if (this.radioTimer) {
+      clearInterval(this.radioTimer);
+      this.radioTimer = null;
+      return false;
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    // Nepali folk pentatonic scale (C, D, E, G, A)
+    const melody = [261.63, 293.66, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66, 329.63, 392.0, 523.25, 440.0, 392.0, 329.63, 293.66, 261.63];
+    let step = 0;
+    this.radioTimer = setInterval(() => {
+      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      const now = this.ctx.currentTime;
+      // Soft Madal-style rhythmic beat
+      if (step % 2 === 0) {
+        const kick = this.ctx.createOscillator();
+        const kg = this.ctx.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(step % 4 === 0 ? 128 : 165, now);
+        kick.frequency.exponentialRampToValueAtTime(48, now + 0.11);
+        kg.gain.setValueAtTime(0.08, now);
+        kg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        kick.connect(kg);
+        kg.connect(this.ctx.destination);
+        kick.start(now);
+        kick.stop(now + 0.13);
+      }
+      // Warm Sarangi / Flute pentatonic pluck
+      const freq = melody[step % melody.length];
+      const osc = this.ctx.createOscillator();
+      const flt = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      flt.type = 'lowpass';
+      flt.frequency.value = 1150;
+      g.gain.setValueAtTime(0.045, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.30);
+      step++;
+    }, 260);
+    return true;
+  }
 }
 
 window.horizonAudio = new HorizonAudio();

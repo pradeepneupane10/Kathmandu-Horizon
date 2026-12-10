@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>KATHMANDU HORIZON — Asphalt Nepal Edition</title>
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=12" />
 </head>
 <body>
   <div id="viewport">
@@ -87,6 +87,7 @@
 
       <div class="hud-right">
         <div class="hud-tools">
+          <button id="btn-map" class="hud-btn map-btn" title="Open GPS Map (Tab)">MAP</button>
           <button id="btn-garage-hud" class="hud-btn" title="Garage (V)">GARAGE</button>
           <button id="btn-cam" class="hud-btn" title="Camera (C)">CHASE</button>
           <button id="btn-time" class="hud-btn" title="Time (T)">SUNSET</button>
@@ -103,10 +104,48 @@
       </div>
     </header>
 
-    <!-- Valley GPS Mini-Map -->
-    <div id="minimap-wrap" class="hidden">
-      <canvas id="minimapCanvas" width="164" height="164"></canvas>
-      <div class="minimap-label">VALLEY GPS</div>
+    <!-- GTA V-Style Rotating Radar Mini-Map + Live GPS Nav Bar -->
+    <div id="minimap-wrap" class="hidden" title="Tap / Click to open Full GPS Map (Tab)">
+      <div id="gps-nav-pill" class="gps-nav-pill hidden">
+        <span id="gps-nav-arrow" class="gps-nav-arrow">↑</span>
+        <div class="gps-nav-info">
+          <div id="gps-nav-name" class="gps-nav-name">POKHARA LAKESIDE</div>
+          <div id="gps-nav-dist" class="gps-nav-dist">1.42 km · GPS ACTIVE</div>
+        </div>
+        <button id="gps-nav-clear" class="gps-nav-clear" title="Clear Waypoint">✕</button>
+      </div>
+      <div class="gta-radar-frame">
+        <canvas id="minimapCanvas" width="220" height="146"></canvas>
+        <div class="radar-tap-hint">MAP</div>
+      </div>
+      <div class="gta-radar-bars">
+        <div class="gta-bar-track"><div id="radar-hp-fill" class="gta-bar-fill hp"></div></div>
+        <div class="gta-bar-track"><div id="radar-nitro-fill" class="gta-bar-fill nitro"></div></div>
+      </div>
+    </div>
+
+    <!-- Full-Screen Interactive GTA World Map & GPS Navigation Modal -->
+    <div id="world-map-modal" class="hidden">
+      <div class="wmap-header">
+        <div class="wmap-title-group">
+          <div class="wmap-title">NEPAL GPS <span>NAVIGATION</span></div>
+          <div id="wmap-subtitle" class="wmap-sub">TAP ANYWHERE ON MAP OR PICK A LOCATION TO SET GPS ROUTE</div>
+        </div>
+        <div class="wmap-actions">
+          <button id="wmap-clear-btn" class="wmap-btn hidden">CLEAR GPS</button>
+          <button id="wmap-tp-btn" class="wmap-btn accent hidden">FAST TRAVEL</button>
+          <button id="wmap-close-btn" class="wmap-btn close">✕ CLOSE</button>
+        </div>
+      </div>
+      <div class="wmap-body">
+        <div class="wmap-canvas-wrap">
+          <canvas id="worldMapCanvas" width="900" height="620"></canvas>
+        </div>
+        <div class="wmap-sidebar">
+          <div class="wmap-side-title">DESTINATIONS</div>
+          <div id="wmap-dest-list" class="wmap-dest-list"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Precision Circular Tachometer -->
@@ -302,7 +341,7 @@
 
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
-  <script src="audio.js?v=11"></script>
-  <script src="game.js?v=11"></script>
+  <script src="audio.js?v=12"></script>
+  <script src="game.js?v=12"></script>
 </body>
 </html>

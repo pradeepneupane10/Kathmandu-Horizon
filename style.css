@@ -269,14 +269,210 @@ body.maris-active #canvas-mount {
 .maris-sub { margin-top: 8px; font-size: 14px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: #f1f5f9; }
 @keyframes marisZoom { 0% { opacity: 0; transform: scale(1.38); } 100% { opacity: 1; transform: scale(1); } }
 
-/* Mini-Map & Tachometer */
+/* === GTA V-STYLE ROTATING RADAR MINI-MAP === */
 #minimap-wrap {
-  position: absolute; left: 16px; bottom: 16px; z-index: 20;
-  background: var(--panel); border: 1px solid var(--line-hi); border-radius: 6px; padding: 5px;
-  backdrop-filter: blur(10px); pointer-events: none;
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: auto;
+  cursor: pointer;
 }
-#minimapCanvas { display: block; border-radius: 4px; }
-.minimap-label { text-align: center; font-size: 8px; font-weight: 800; letter-spacing: 0.18em; color: var(--muted); margin-top: 3px; }
+
+.gps-nav-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 10, 28, 0.9);
+  border: 1px solid rgba(217, 70, 239, 0.72);
+  border-left: 3px solid #d946ef;
+  border-radius: 6px;
+  padding: 5px 8px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 18px rgba(192, 38, 211, 0.35);
+}
+.gps-nav-arrow {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #a21caf, #d946ef);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.gps-nav-info { flex: 1; min-width: 0; }
+.gps-nav-name { font-size: 10px; font-weight: 900; letter-spacing: 0.08em; color: #f5d0fe; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gps-nav-dist { font-size: 9px; font-weight: 800; color: #e879f9; margin-top: 1px; }
+.gps-nav-clear {
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+  color: #fff;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.gps-nav-clear:hover { background: var(--accent); }
+
+.gta-radar-frame {
+  position: relative;
+  background: #141c24;
+  border: 2.5px solid rgba(15, 23, 42, 0.95);
+  outline: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72);
+}
+#minimapCanvas { display: block; width: 220px; height: 146px; }
+.radar-tap-hint {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(8, 11, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+}
+
+.gta-radar-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.gta-bar-track {
+  height: 6px;
+  background: rgba(8, 11, 18, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.gta-bar-fill { height: 100%; transition: width 0.08s linear; }
+.gta-bar-fill.hp { width: 100%; background: linear-gradient(90deg, #16a34a, #4ade80); }
+.gta-bar-fill.nitro { width: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); }
+
+.hud-btn.map-btn {
+  border-color: rgba(217, 70, 239, 0.75);
+  color: #f5d0fe;
+  background: rgba(112, 26, 117, 0.52);
+}
+
+/* === FULL-SCREEN INTERACTIVE GTA WORLD MAP MODAL === */
+#world-map-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: rgba(7, 11, 18, 0.94);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px;
+  gap: 10px;
+}
+.wmap-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.wmap-title { font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: 0.08em; }
+.wmap-title span { color: #e879f9; }
+.wmap-sub { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: var(--muted); margin-top: 2px; }
+.wmap-actions { display: flex; gap: 8px; }
+.wmap-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+.wmap-btn.accent { background: linear-gradient(135deg, #a21caf, #d946ef); border-color: #f5d0fe; }
+.wmap-btn.close { background: rgba(225, 29, 72, 0.85); border-color: #fda4af; }
+
+.wmap-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+}
+.wmap-canvas-wrap {
+  flex: 1;
+  min-width: 0;
+  background: #111922;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: crosshair;
+}
+#worldMapCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.wmap-sidebar {
+  width: 230px;
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+.wmap-side-title { font-size: 10px; font-weight: 900; letter-spacing: 0.16em; color: var(--muted); }
+.wmap-dest-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.wmap-dest-item {
+  width: 100%;
+  text-align: left;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+  padding: 7px 9px;
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.wmap-dest-item:hover,
+.wmap-dest-item.active {
+  background: rgba(162, 28, 175, 0.45);
+  border-color: #e879f9;
+}
+.wmap-dest-en { font-size: 11px; font-weight: 800; }
+.wmap-dest-np { font-size: 9px; color: var(--muted); margin-top: 1px; }
+.wmap-dest-tag { font-size: 9px; font-weight: 900; color: #e879f9; }
 
 #tachometer {
   position: absolute; right: 18px; bottom: 18px; width: 154px; height: 154px; z-index: 20; pointer-events: none;
@@ -311,15 +507,18 @@ kbd { display: inline-block; padding: 1px 4px; border-radius: 3px; background: r
 }
 
 body.mobile-mode #asphalt-mobile { display: block; }
-body.mobile-mode #minimap-wrap,
 body.mobile-mode #tachometer,
 body.mobile-mode .quest-card,
 body.mobile-mode .tach-hints,
 body.mobile-mode .status-pills-row { display: none !important; }
+body.mobile-mode #minimap-wrap { left: 10px; bottom: auto; top: 50px; }
+body.mobile-mode #minimapCanvas { width: 118px; height: 76px; }
+body.mobile-mode .gps-nav-pill { padding: 3px 6px; max-width: 150px; }
+body.mobile-mode .gps-nav-name { font-size: 8px; }
+body.mobile-mode .gps-nav-dist { font-size: 8px; }
 
 @media (pointer: coarse), (any-pointer: coarse), (max-width: 950px) {
   #asphalt-mobile { display: block; }
-  #minimap-wrap,
   #tachometer,
   .quest-card,
   .tach-hints,
@@ -327,6 +526,23 @@ body.mobile-mode .status-pills-row { display: none !important; }
   #btn-weather,
   #btn-mute,
   #btn-touch-toggle { display: none !important; }
+
+  #minimap-wrap { left: 10px; bottom: auto; top: 48px; }
+  #minimapCanvas { width: 112px; height: 72px; }
+  .gta-radar-bars { gap: 3px; }
+  .gta-bar-track { height: 4px; }
+  .gps-nav-pill { padding: 3px 6px; max-width: 148px; }
+  .gps-nav-arrow { width: 18px; height: 18px; font-size: 11px; }
+  .gps-nav-name { font-size: 8px; }
+  .gps-nav-dist { font-size: 7px; }
+
+  #world-map-modal { padding: 8px 10px; gap: 6px; }
+  .wmap-title { font-size: 15px; }
+  .wmap-sub { display: none; }
+  .wmap-body { flex-direction: column; gap: 6px; }
+  .wmap-sidebar { width: 100%; height: 92px; padding: 6px 8px; }
+  .wmap-dest-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .wmap-dest-item { flex: 0 0 132px; flex-direction: column; align-items: flex-start; padding: 5px 8px; }
 
   #hud { padding: 8px 10px; gap: 6px; }
   .asphalt-telemetry { padding: 5px 10px; gap: 8px; transform: none; border-radius: 10px; }

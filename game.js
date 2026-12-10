@@ -27,6 +27,22 @@
   const asphaltNitroFill = document.getElementById('asphalt-nitro-fill');
   const asphaltNitroLbl = document.getElementById('asphalt-nitro-lbl');
   const mobileSpeedEl = document.getElementById('mobile-speed-val');
+  const btnMap = document.getElementById('btn-map');
+  const gpsNavPill = document.getElementById('gps-nav-pill');
+  const gpsNavArrow = document.getElementById('gps-nav-arrow');
+  const gpsNavName = document.getElementById('gps-nav-name');
+  const gpsNavDist = document.getElementById('gps-nav-dist');
+  const gpsNavClear = document.getElementById('gps-nav-clear');
+  const radarHpFill = document.getElementById('radar-hp-fill');
+  const radarNitroFill = document.getElementById('radar-nitro-fill');
+  const worldMapModal = document.getElementById('world-map-modal');
+  const worldMapCanvas = document.getElementById('worldMapCanvas');
+  const wmCtx = worldMapCanvas ? worldMapCanvas.getContext('2d') : null;
+  const wmapSubtitle = document.getElementById('wmap-subtitle');
+  const wmapClearBtn = document.getElementById('wmap-clear-btn');
+  const wmapTpBtn = document.getElementById('wmap-tp-btn');
+  const wmapCloseBtn = document.getElementById('wmap-close-btn');
+  const wmapDestList = document.getElementById('wmap-dest-list');
   const questTitleEl = document.getElementById('quest-title');
   const questDescEl = document.getElementById('quest-desc');
   const questRewardEl = document.getElementById('quest-reward');
@@ -1333,7 +1349,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=11`,
+        `${url}?v=12`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -2477,6 +2493,11 @@
       btnMute.textContent = muted ? 'MUTE' : 'SFX';
     }
     if (k === 'v' && state === 'playing') openGarage();
+    if (e.key === 'Tab' && state === 'playing') {
+      e.preventDefault();
+      toggleWorldMap();
+    }
+    if (e.key === 'Escape' && isWorldMapOpen) closeWorldMap();
     if (k === 'f' && state === 'playing') toggleExitEnterVehicle();
     if (k === 'e' && state === 'playing' && playerMode === 'onfoot') firePlayerGun();
     if (k === '1' && state === 'playing') teleportToRegion('kathmandu');
@@ -2653,102 +2674,485 @@
     btnMute.textContent = muted ? 'MUTE' : 'SFX';
   });
 
-  // === Mini-Map ===
+  // =========================================================================
+  // === GTA V-STYLE ROTATING RADAR + INTERACTIVE GPS NAVIGATION WORLD MAP ===
+  // =========================================================================
+  let isWorldMapOpen = false;
+  let gpsWaypoint = null; // { x, y, z, name, np, roadIdx }
+
+  // Glowing 3D Purple GTA Waypoint Sky Beam & Ground Ring
+  const gpsBeaconGroup = new THREE.Group();
+  const gpsBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.1, 1.8, 95, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xd946ef, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+  );
+  gpsBeam.position.y = 47.5;
+  const gpsRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.6, 4.0, 28),
+    new THREE.MeshBasicMaterial({ color: 0xf0abfc, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+  );
+  gpsRing.rotation.x = -Math.PI / 2;
+  gpsRing.position.y = 0.28;
+  gpsBeaconGroup.add(gpsBeam, gpsRing);
+  gpsBeaconGroup.visible = false;
+  scene.add(gpsBeaconGroup);
+
+  function findNearestRoadIndex(x, z) {
+    let bestI = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < ROAD_SAMPLES; i++) {
+      const dx = roadFrames[i].pos.x - x;
+      const dz = roadFrames[i].pos.z - z;
+      const d = dx * dx + dz * dz;
+      if (d < bestD) { bestD = d; bestI = i; }
+    }
+    return bestI;
+  }
+
+  function computeGpsRoutePoints() {
+    if (!gpsWaypoint) return [];
+    const startIdx = findNearestRoadIndex(playerPos.x, playerPos.z);
+    const endIdx = gpsWaypoint.roadIdx;
+    const fwdSteps = (endIdx - startIdx + ROAD_SAMPLES) % ROAD_SAMPLES;
+    const bwdSteps = (startIdx - endIdx + ROAD_SAMPLES) % ROAD_SAMPLES;
+    const stepDir = fwdSteps <= bwdSteps ? 1 : -1;
+    const totalSteps = Math.min(fwdSteps, bwdSteps);
+
+    const pts = [{ x: playerPos.x, z: playerPos.z }];
+    const stride = Math.max(1, Math.floor(totalSteps / 90));
+    for (let s = 0; s <= totalSteps; s += stride) {
+      const idx = (startIdx + stepDir * s + ROAD_SAMPLES) % ROAD_SAMPLES;
+      pts.push({ x: roadFrames[idx].pos.x, z: roadFrames[idx].pos.z });
+    }
+    pts.push({ x: gpsWaypoint.x, z: gpsWaypoint.z });
+    return pts;
+  }
+
+  function setGpsWaypoint(x, z, name, np = '') {
+    const roadIdx = findNearestRoadIndex(x, z);
+    const y = roadFrames[roadIdx].pos.y;
+    gpsWaypoint = { x, y, z, name: name.toUpperCase(), np, roadIdx };
+    gpsBeaconGroup.position.set(x, y, z);
+    gpsBeaconGroup.visible = true;
+    if (gpsNavPill) gpsNavPill.classList.remove('hidden');
+    if (gpsNavName) gpsNavName.textContent = gpsWaypoint.name;
+    if (wmapClearBtn) wmapClearBtn.classList.remove('hidden');
+    if (wmapTpBtn) wmapTpBtn.classList.remove('hidden');
+    if (wmapSubtitle) wmapSubtitle.textContent = `GPS ROUTE SET → ${gpsWaypoint.name}`;
+    refreshWorldMapSidebar();
+    if (isWorldMapOpen) drawWorldMap();
+    if (state === 'playing') {
+      showQuip(`GPS ROUTE → ${gpsWaypoint.name}`, '#e879f9');
+    }
+  }
+
+  function clearGpsWaypoint() {
+    gpsWaypoint = null;
+    gpsBeaconGroup.visible = false;
+    if (gpsNavPill) gpsNavPill.classList.add('hidden');
+    if (wmapClearBtn) wmapClearBtn.classList.add('hidden');
+    if (wmapTpBtn) wmapTpBtn.classList.add('hidden');
+    if (wmapSubtitle) wmapSubtitle.textContent = 'TAP ANYWHERE ON MAP OR PICK A LOCATION TO SET GPS ROUTE';
+    refreshWorldMapSidebar();
+    if (isWorldMapOpen) drawWorldMap();
+  }
+
+  const MAP_DESTINATIONS = [
+    ...CHOWKS.map((c) => ({ id: c.id, en: c.en, np: c.np, short: c.short, getPos: () => c.worldPos })),
+    { id: 'dharahara', en: 'DHARAHARA TOWER', np: 'धरहरा', short: 'DHR', getPos: () => new THREE.Vector3(-28, 0.46, 22) },
+    { id: 'maitighar', en: 'MAITIGHAR MANDALA', np: 'माइतीघर मण्डला', short: 'MTG', getPos: () => new THREE.Vector3(10, 0.46, 115) },
+  ];
+
+  function refreshWorldMapSidebar() {
+    if (!wmapDestList) return;
+    wmapDestList.innerHTML = '';
+    for (const d of MAP_DESTINATIONS) {
+      const pos = d.getPos();
+      if (!pos) continue;
+      const distKm = (Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z) / 1000).toFixed(2);
+      const btn = document.createElement('button');
+      btn.className = 'wmap-dest-item' + (gpsWaypoint && gpsWaypoint.name === d.en.toUpperCase() ? ' active' : '');
+      btn.innerHTML = `<div><div class="wmap-dest-en">${d.en}</div><div class="wmap-dest-np">${d.np}</div></div><span class="wmap-dest-tag">${distKm} km</span>`;
+      btn.addEventListener('click', () => {
+        setGpsWaypoint(pos.x, pos.z, d.en, d.np);
+      });
+      wmapDestList.appendChild(btn);
+    }
+  }
+
+  function getWorldMapTransform() {
+    const W = worldMapCanvas.width;
+    const H = worldMapCanvas.height;
+    const pad = 42;
+    const minX = mmMinX - 110;
+    const maxX = mmMaxX + 90;
+    const minZ = mmMinZ - 80;
+    const maxZ = mmMaxZ + 170;
+    const spanX = Math.max(1, maxX - minX);
+    const spanZ = Math.max(1, maxZ - minZ);
+    const scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanZ);
+    const offX = (W - spanX * scale) / 2;
+    const offZ = (H - spanZ * scale) / 2;
+    return {
+      W, H, scale, minX, minZ, offX, offZ,
+      toScreen: (x, z) => [offX + (x - minX) * scale, offZ + (z - minZ) * scale],
+      toWorld: (sx, sy) => [(sx - offX) / scale + minX, (sy - offZ) / scale + minZ],
+    };
+  }
+
+  function drawWorldMap() {
+    if (!wmCtx || !worldMapCanvas) return;
+    const { W, H, scale, toScreen } = getWorldMapTransform();
+    wmCtx.clearRect(0, 0, W, H);
+
+    // GTA V Dark Slate Satellite Base + Grid
+    wmCtx.fillStyle = '#18222c';
+    wmCtx.fillRect(0, 0, W, H);
+    wmCtx.strokeStyle = 'rgba(255,255,255,0.04)';
+    wmCtx.lineWidth = 1;
+    for (let gx = 0; gx < W; gx += 45) { wmCtx.beginPath(); wmCtx.moveTo(gx, 0); wmCtx.lineTo(gx, H); wmCtx.stroke(); }
+    for (let gy = 0; gy < H; gy += 45) { wmCtx.beginPath(); wmCtx.moveTo(0, gy); wmCtx.lineTo(W, gy); wmCtx.stroke(); }
+
+    // Kathmandu Valley urban zone tint
+    const [kx, kz] = toScreen(0, 20);
+    wmCtx.fillStyle = 'rgba(51, 65, 85, 0.42)';
+    wmCtx.beginPath();
+    wmCtx.arc(kx, kz, 315 * scale, 0, Math.PI * 2);
+    wmCtx.fill();
+
+    // Water Bodies (Phewa Lake, Trishuli River, Sunkoshi River)
+    wmCtx.fillStyle = '#1d4f7a';
+    const [plx, plz] = toScreen(-540, 760);
+    wmCtx.beginPath();
+    wmCtx.ellipse(plx, plz, 240 * scale, 165 * scale, -0.15, 0, Math.PI * 2);
+    wmCtx.fill();
+    const [trx, trz] = toScreen(-540, 360);
+    wmCtx.beginPath();
+    wmCtx.ellipse(trx, trz, 180 * scale, 90 * scale, 0.4, 0, Math.PI * 2);
+    wmCtx.fill();
+    const [skx, skz] = toScreen(640, 260);
+    wmCtx.beginPath();
+    wmCtx.ellipse(skx, skz, 120 * scale, 180 * scale, -0.25, 0, Math.PI * 2);
+    wmCtx.fill();
+
+    // GTA V Thick Outlined Road Network
+    const drawPath = (pts, width, color) => {
+      wmCtx.strokeStyle = color;
+      wmCtx.lineWidth = width;
+      wmCtx.lineCap = 'round';
+      wmCtx.lineJoin = 'round';
+      wmCtx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const [sx, sy] = toScreen(pts[i].x, pts[i].z);
+        if (i === 0) wmCtx.moveTo(sx, sy);
+        else wmCtx.lineTo(sx, sy);
+      }
+      wmCtx.stroke();
+    };
+
+    const mainPts = roadFrames.filter((_, idx) => idx % 2 === 0).map((f) => f.pos);
+    mainPts.push(roadFrames[0].pos);
+    drawPath(mainPts, 11, '#0b1016');
+    drawPath(mainPts, 7, '#8c99a8');
+
+    for (const r of extraRoads) {
+      const rPts = r.frames.filter((_, idx) => idx % 2 === 0).map((f) => f.pos);
+      drawPath(rPts, 7, '#0b1016');
+      drawPath(rPts, 4, '#7c8a99');
+    }
+
+    // Glowing Purple GTA GPS Route Line!
+    if (gpsWaypoint) {
+      const routePts = computeGpsRoutePoints();
+      drawPath(routePts, 8, 'rgba(217, 70, 239, 0.35)');
+      drawPath(routePts, 4.5, '#e879f9');
+    }
+
+    // All Landmarks & Chowk Pins
+    wmCtx.font = 'bold 11px sans-serif';
+    wmCtx.textAlign = 'center';
+    for (const d of MAP_DESTINATIONS) {
+      const pos = d.getPos();
+      if (!pos) continue;
+      const [cx, cy] = toScreen(pos.x, pos.z);
+      wmCtx.fillStyle = '#0f172a';
+      wmCtx.beginPath();
+      wmCtx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      wmCtx.fill();
+      wmCtx.fillStyle = '#f8fafc';
+      wmCtx.beginPath();
+      wmCtx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+      wmCtx.fill();
+      wmCtx.fillStyle = 'rgba(10, 15, 24, 0.82)';
+      wmCtx.fillRect(cx - 24, cy - 18, 48, 13);
+      wmCtx.fillStyle = '#fde68a';
+      wmCtx.fillText(d.short, cx, cy - 8);
+    }
+
+    // Purple GPS Waypoint Pin
+    if (gpsWaypoint) {
+      const [wx, wy] = toScreen(gpsWaypoint.x, gpsWaypoint.z);
+      wmCtx.strokeStyle = '#e879f9';
+      wmCtx.lineWidth = 2.5;
+      wmCtx.beginPath();
+      wmCtx.arc(wx, wy, 10, 0, Math.PI * 2);
+      wmCtx.stroke();
+      wmCtx.fillStyle = '#d946ef';
+      wmCtx.beginPath();
+      wmCtx.arc(wx, wy, 5, 0, Math.PI * 2);
+      wmCtx.fill();
+    }
+
+    // Player Chevron
+    const [px, py] = toScreen(playerPos.x, playerPos.z);
+    wmCtx.save();
+    wmCtx.translate(px, py);
+    wmCtx.rotate(-heading);
+    wmCtx.fillStyle = '#000';
+    wmCtx.beginPath();
+    wmCtx.moveTo(0, -11); wmCtx.lineTo(8, 8); wmCtx.lineTo(0, 4); wmCtx.lineTo(-8, 8); wmCtx.closePath();
+    wmCtx.fill();
+    wmCtx.fillStyle = '#ffffff';
+    wmCtx.beginPath();
+    wmCtx.moveTo(0, -8.5); wmCtx.lineTo(6, 6); wmCtx.lineTo(0, 3); wmCtx.lineTo(-6, 6); wmCtx.closePath();
+    wmCtx.fill();
+    wmCtx.restore();
+  }
+
+  function openWorldMap() {
+    if (!worldMapModal || state !== 'playing') return;
+    isWorldMapOpen = true;
+    worldMapModal.classList.remove('hidden');
+    refreshWorldMapSidebar();
+    drawWorldMap();
+  }
+
+  function closeWorldMap() {
+    if (!worldMapModal) return;
+    isWorldMapOpen = false;
+    worldMapModal.classList.add('hidden');
+  }
+
+  function toggleWorldMap() {
+    if (isWorldMapOpen) closeWorldMap();
+    else openWorldMap();
+  }
+
+  if (btnMap) btnMap.addEventListener('click', toggleWorldMap);
+  if (minimapWrap) {
+    minimapWrap.addEventListener('click', (e) => {
+      if (e.target === gpsNavClear) return;
+      openWorldMap();
+    });
+  }
+  if (gpsNavClear) {
+    gpsNavClear.addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearGpsWaypoint();
+    });
+  }
+  if (wmapCloseBtn) wmapCloseBtn.addEventListener('click', closeWorldMap);
+  if (wmapClearBtn) wmapClearBtn.addEventListener('click', clearGpsWaypoint);
+  if (wmapTpBtn) {
+    wmapTpBtn.addEventListener('click', () => {
+      if (!gpsWaypoint) return;
+      const f = roadFrames[gpsWaypoint.roadIdx];
+      nearestIdx = gpsWaypoint.roadIdx;
+      playerPos.copy(f.pos).addScaledVector(f.right, -3.5);
+      heading = Math.atan2(-f.tangent.x, -f.tangent.z);
+      forwardVel = 0;
+      lateralVel = 0;
+      closeWorldMap();
+      showQuip(`FAST TRAVELED TO ${gpsWaypoint.name}`, '#38bdf8');
+      clearGpsWaypoint();
+    });
+  }
+  if (worldMapCanvas) {
+    worldMapCanvas.addEventListener('pointerdown', (e) => {
+      const rect = worldMapCanvas.getBoundingClientRect();
+      const sx = ((e.clientX - rect.left) / rect.width) * worldMapCanvas.width;
+      const sy = ((e.clientY - rect.top) / rect.height) * worldMapCanvas.height;
+      const { toWorld } = getWorldMapTransform();
+      const [wx, wz] = toWorld(sx, sy);
+      // Snap to nearest landmark if within 65m, otherwise drop custom GPS pin snapped to nearest road!
+      let snapped = null;
+      for (const d of MAP_DESTINATIONS) {
+        const pos = d.getPos();
+        if (pos && Math.hypot(pos.x - wx, pos.z - wz) < 65) {
+          snapped = { x: pos.x, z: pos.z, en: d.en, np: d.np };
+          break;
+        }
+      }
+      if (snapped) {
+        setGpsWaypoint(snapped.x, snapped.z, snapped.en, snapped.np);
+      } else {
+        const rIdx = findNearestRoadIndex(wx, wz);
+        const rf = roadFrames[rIdx];
+        const ch = getNearestChowk(rf.u);
+        setGpsWaypoint(rf.pos.x, rf.pos.z, `NEAR ${ch.en}`, ch.np);
+      }
+    });
+  }
+
+  // === GTA V Rotating Heading-Up Radar Mini-Map ===
   function drawMiniMap() {
     const W = minimapCanvas.width;
     const H = minimapCanvas.height;
     mmCtx.clearRect(0, 0, W, H);
-    mmCtx.fillStyle = 'rgba(10, 14, 24, 0.9)';
+
+    // GTA V Dark Slate-Green Terrain Base
+    mmCtx.fillStyle = '#222d37';
     mmCtx.fillRect(0, 0, W, H);
 
-    const pad = 16;
-    const spanX = Math.max(1, mmMaxX - mmMinX);
-    const spanZ = Math.max(1, mmMaxZ - mmMinZ);
-    const scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanZ);
-    const offX = (W - spanX * scale) / 2;
-    const offZ = (H - spanZ * scale) / 2;
-    const toMM = (x, z) => [offX + (x - mmMinX) * scale, offZ + (z - mmMinZ) * scale];
+    // Dynamic GTA speed zoom (closer on foot/slow, wider at high speed)
+    const speedKmhNow = Math.abs(forwardVel) * 3.6;
+    const zoom = playerMode === 'onfoot' ? 0.85 : Math.max(0.36, 0.68 - (speedKmhNow / 260) * 0.28);
+    const cx = W * 0.5;
+    const cy = H * 0.66;
 
-    const colors = { kathmandu: '#e11d48', sindhuli: '#f59e0b', muglin: '#d97706', pokhara: '#06b6d4' };
-    mmCtx.lineWidth = 4;
-    for (let i = 0; i < ROAD_SAMPLES; i += 2) {
-      const f1 = roadFrames[i];
-      const f2 = roadFrames[(i + 2) % ROAD_SAMPLES];
-      const [x1, y1] = toMM(f1.pos.x, f1.pos.z);
-      const [x2, y2] = toMM(f2.pos.x, f2.pos.z);
-      mmCtx.strokeStyle = colors[f1.region];
+    // Transform world (x, z) into heading-up radar coordinates
+    const cosH = Math.cos(heading);
+    const sinH = Math.sin(heading);
+    const toRadar = (wx, wz) => {
+      const dx = wx - playerPos.x;
+      const dz = wz - playerPos.z;
+      const rx = (dx * cosH - dz * sinH) * zoom;
+      const ry = (dx * sinH + dz * cosH) * zoom;
+      return [cx + rx, cy + ry];
+    };
+
+    // Draw Water Bodies (Phewa Lake, Trishuli, Sunkoshi)
+    mmCtx.fillStyle = '#1b4d78';
+    [
+      [-540, 760, 230, 160],
+      [-540, 360, 175, 90],
+      [640, 260, 115, 175],
+    ].forEach(([wx, wz, rx, rz]) => {
+      const [sx, sy] = toRadar(wx, wz);
       mmCtx.beginPath();
-      mmCtx.moveTo(x1, y1);
-      mmCtx.lineTo(x2, y2);
-      mmCtx.stroke();
-    }
-
-    // Draw GTA-Style Inner City Cross-Boulevards on GPS Mini-Map!
-    mmCtx.strokeStyle = '#94a3b8';
-    mmCtx.lineWidth = 2.5;
-    for (const r of extraRoads) {
-      mmCtx.beginPath();
-      for (let i = 0; i < r.frames.length; i += 3) {
-        const [rx, ry] = toMM(r.frames[i].pos.x, r.frames[i].pos.z);
-        if (i === 0) mmCtx.moveTo(rx, ry);
-        else mmCtx.lineTo(rx, ry);
-      }
-      mmCtx.stroke();
-    }
-
-    // Draw Central Landmarks (Dharahara + Maitighar) on GPS
-    mmCtx.font = 'bold 7px sans-serif';
-    mmCtx.textAlign = 'center';
-    [[10, 115, 'MTG'], [-28, 22, 'DHR']].forEach(([lx, lz, lbl]) => {
-      const [cx, cy] = toMM(lx, lz);
-      mmCtx.fillStyle = '#1e293b';
-      mmCtx.fillRect(cx - 10, cy - 5, 20, 9);
-      mmCtx.fillStyle = '#38bdf8';
-      mmCtx.fillText(lbl, cx, cy + 2);
+      mmCtx.ellipse(sx, sy, rx * zoom, rz * zoom, heading, 0, Math.PI * 2);
+      mmCtx.fill();
     });
 
-    // Draw Chowk labels on the Kathmandu Valley GPS Mini-Map!
-    mmCtx.font = 'bold 8px sans-serif';
-    mmCtx.textAlign = 'center';
-    for (const c of CHOWKS) {
-      if (!c.worldPos) continue;
-      const [cx, cy] = toMM(c.worldPos.x, c.worldPos.z);
-      mmCtx.fillStyle = '#0f172a';
-      mmCtx.fillRect(cx - 12, cy - 6, 24, 10);
-      mmCtx.fillStyle = '#fde68a';
-      mmCtx.fillText(c.short, cx, cy + 2);
-    }
-
-    // Active Quest Waypoint pulsing marker on GPS
-    if (beaconGroup.visible) {
-      const [bx, by] = toMM(beaconGroup.position.x, beaconGroup.position.z);
-      mmCtx.strokeStyle = '#fde047';
-      mmCtx.lineWidth = 2;
+    // Helper for GTA thick outlined roads
+    const drawRadarPoly = (pts, width, color) => {
+      mmCtx.strokeStyle = color;
+      mmCtx.lineWidth = width;
+      mmCtx.lineCap = 'round';
+      mmCtx.lineJoin = 'round';
       mmCtx.beginPath();
-      mmCtx.arc(bx, by, 5 + Math.sin(roadTime * 6) * 2, 0, Math.PI * 2);
+      for (let i = 0; i < pts.length; i++) {
+        const [sx, sy] = toRadar(pts[i].x, pts[i].z);
+        if (i === 0) mmCtx.moveTo(sx, sy);
+        else mmCtx.lineTo(sx, sy);
+      }
       mmCtx.stroke();
+    };
+
+    const mainPts = roadFrames.filter((_, idx) => idx % 2 === 0).map((f) => f.pos);
+    mainPts.push(roadFrames[0].pos);
+    drawRadarPoly(mainPts, Math.max(7, 15 * zoom), '#0c1117');
+    drawRadarPoly(mainPts, Math.max(4.5, 11 * zoom), '#7d8a97');
+
+    for (const r of extraRoads) {
+      const rPts = r.frames.filter((_, idx) => idx % 2 === 0).map((f) => f.pos);
+      drawRadarPoly(rPts, Math.max(5.5, 11 * zoom), '#0c1117');
+      drawRadarPoly(rPts, Math.max(3.5, 7.5 * zoom), '#6d7b89');
     }
 
-    mmCtx.fillStyle = '#94a3b8';
+    // Active Purple GTA GPS Route Line + Turn-by-Turn Navigation!
+    if (gpsWaypoint) {
+      gpsRing.rotation.z += 0.04;
+      const routePts = computeGpsRoutePoints();
+      drawRadarPoly(routePts, Math.max(5, 9 * zoom), 'rgba(217, 70, 239, 0.35)');
+      drawRadarPoly(routePts, Math.max(3, 5.5 * zoom), '#e879f9');
+
+      // Waypoint pin (clamped to radar edge if off-screen)
+      const [wx, wy] = toRadar(gpsWaypoint.x, gpsWaypoint.z);
+      const pinX = Math.max(10, Math.min(W - 10, wx));
+      const pinY = Math.max(10, Math.min(H - 10, wy));
+      mmCtx.fillStyle = '#0f172a';
+      mmCtx.beginPath(); mmCtx.arc(pinX, pinY, 6, 0, Math.PI * 2); mmCtx.fill();
+      mmCtx.fillStyle = '#e879f9';
+      mmCtx.beginPath(); mmCtx.arc(pinX, pinY, 4, 0, Math.PI * 2); mmCtx.fill();
+
+      // Update Turn-by-Turn GPS Pill + Arrival Check
+      const distM = Math.hypot(gpsWaypoint.x - playerPos.x, gpsWaypoint.z - playerPos.z);
+      if (gpsNavDist) {
+        gpsNavDist.textContent = distM >= 1000 ? `${(distM / 1000).toFixed(2)} km · GPS` : `${Math.round(distM)} m · GPS`;
+      }
+      if (gpsNavArrow && routePts.length >= 2) {
+        const lookPt = routePts[Math.min(3, routePts.length - 1)];
+        const [lx, ly] = toRadar(lookPt.x, lookPt.z);
+        const relAng = Math.atan2(lx - cx, cy - ly); // 0 = straight ahead
+        gpsNavArrow.textContent =
+          Math.abs(relAng) < 0.38 ? '↑' :
+          relAng >= 0.38 && relAng < 2.2 ? '↱' :
+          relAng <= -0.38 && relAng > -2.2 ? '↰' : '↩';
+      }
+      if (distM < 28) {
+        showQuip(`ARRIVED AT ${gpsWaypoint.name}!`, '#4ade80');
+        clearGpsWaypoint();
+      }
+    }
+
+    // Active Quest Yellow Blip
+    if (beaconGroup.visible) {
+      const [bx, by] = toRadar(beaconGroup.position.x, beaconGroup.position.z);
+      const qx = Math.max(8, Math.min(W - 8, bx));
+      const qy = Math.max(8, Math.min(H - 8, by));
+      mmCtx.fillStyle = '#facc15';
+      mmCtx.beginPath(); mmCtx.arc(qx, qy, 4, 0, Math.PI * 2); mmCtx.fill();
+      mmCtx.strokeStyle = '#000'; mmCtx.lineWidth = 1.2; mmCtx.stroke();
+    }
+
+    // Nearby Traffic Blips
     for (const ai of aiTraffic) {
-      const [ax, ay] = toMM(ai.mesh.position.x, ai.mesh.position.z);
-      mmCtx.beginPath();
-      mmCtx.arc(ax, ay, 2.1, 0, Math.PI * 2);
-      mmCtx.fill();
+      const [ax, ay] = toRadar(ai.mesh.position.x, ai.mesh.position.z);
+      if (ax < -6 || ax > W + 6 || ay < -6 || ay > H + 6) continue;
+      mmCtx.fillStyle = '#cbd5e1';
+      mmCtx.beginPath(); mmCtx.arc(ax, ay, 2.2, 0, Math.PI * 2); mmCtx.fill();
     }
 
-    const [px, py] = toMM(playerPos.x, playerPos.z);
+    // Flashing Red/Blue Police Blips when Wanted!
+    const flashBlue = Math.floor(roadTime * 8) % 2 === 0;
+    for (const n of npcList) {
+      if (n.dead) continue;
+      const [nx, ny] = toRadar(n.pos.x, n.pos.z);
+      if (nx < -6 || nx > W + 6 || ny < -6 || ny > H + 6) continue;
+      mmCtx.fillStyle = n.isPolice && wantedLevel > 0 ? (flashBlue ? '#3b82f6' : '#ef4444') : n.hostile ? '#f97316' : '#94a3b8';
+      mmCtx.beginPath(); mmCtx.arc(nx, ny, n.isPolice && wantedLevel > 0 ? 3.5 : 2.0, 0, Math.PI * 2); mmCtx.fill();
+    }
+
+    // Rotating North ("N") Badge along Radar Rim
+    const [nx, ny] = toRadar(playerPos.x, playerPos.z - 500);
+    const nAng = Math.atan2(ny - cy, nx - cx);
+    const rimX = Math.max(11, Math.min(W - 11, cx + Math.cos(nAng) * (W * 0.46)));
+    const rimY = Math.max(11, Math.min(H - 11, cy + Math.sin(nAng) * (H * 0.44)));
+    mmCtx.fillStyle = '#0f172a';
+    mmCtx.beginPath(); mmCtx.arc(rimX, rimY, 7.5, 0, Math.PI * 2); mmCtx.fill();
+    mmCtx.fillStyle = '#fff';
+    mmCtx.font = 'bold 9px sans-serif';
+    mmCtx.textAlign = 'center';
+    mmCtx.textBaseline = 'middle';
+    mmCtx.fillText('N', rimX, rimY + 0.5);
+
+    // Fixed Crisp GTA V White Player Chevron (always pointing UP!)
     mmCtx.save();
-    mmCtx.translate(px, py);
-    mmCtx.rotate(-heading);
+    mmCtx.translate(cx, cy);
+    mmCtx.fillStyle = '#000000';
+    mmCtx.beginPath();
+    mmCtx.moveTo(0, -8.5); mmCtx.lineTo(6.5, 6.5); mmCtx.lineTo(0, 3.2); mmCtx.lineTo(-6.5, 6.5); mmCtx.closePath();
+    mmCtx.fill();
     mmCtx.fillStyle = '#ffffff';
     mmCtx.beginPath();
-    mmCtx.moveTo(0, -6.5);
-    mmCtx.lineTo(4.5, 5);
-    mmCtx.lineTo(-4.5, 5);
-    mmCtx.closePath();
+    mmCtx.moveTo(0, -6.5); mmCtx.lineTo(4.8, 4.8); mmCtx.lineTo(0, 2.2); mmCtx.lineTo(-4.8, 4.8); mmCtx.closePath();
     mmCtx.fill();
     mmCtx.restore();
+
+    // Update GTA Radar HP + Nitro Bars
+    if (radarHpFill) radarHpFill.style.width = `${Math.max(0, Math.min(100, playerHP))}%`;
+    if (radarNitroFill) radarNitroFill.style.width = `${Math.max(0, Math.min(100, nitro))}%`;
   }
 
   applyTimeOfDay('sunset');

@@ -1349,7 +1349,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=12`,
+        `${url}?v=13`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -2506,12 +2506,49 @@
     if (k === '4' && state === 'playing') teleportToRegion('pokhara');
   });
 
-  // Left-click on 3D canvas shoots when on foot!
+  // === GTA 360° Touch-Drag & Mouse-Drag Camera Look (On Foot & Free Look!) ===
+  let onFootPitch = 0.08; // Vertical look pitch (-0.42 down to +0.52 up)
+  let lookPointerId = null;
+  let lookLastX = 0;
+  let lookLastY = 0;
+  let lookDragDist = 0;
+
   renderer.domElement.addEventListener('pointerdown', (e) => {
-    if (e.button === 0 && state === 'playing' && playerMode === 'onfoot') {
-      firePlayerGun();
+    if (state !== 'playing' || isWorldMapOpen) return;
+    if (playerMode === 'onfoot') {
+      lookPointerId = e.pointerId;
+      lookLastX = e.clientX;
+      lookLastY = e.clientY;
+      lookDragDist = 0;
+      try { renderer.domElement.setPointerCapture(e.pointerId); } catch (_) {}
     }
   });
+
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (lookPointerId === null || e.pointerId !== lookPointerId) return;
+    if (state !== 'playing' || playerMode !== 'onfoot') return;
+    const dx = e.clientX - lookLastX;
+    const dy = e.clientY - lookLastY;
+    lookLastX = e.clientX;
+    lookLastY = e.clientY;
+    lookDragDist += Math.hypot(dx, dy);
+    // Smooth 360° horizontal yaw + vertical pitch look (works identically on phone touch & desktop mouse!)
+    heading -= dx * 0.0065;
+    onFootPitch = Math.max(-0.42, Math.min(0.55, onFootPitch + dy * 0.0045));
+  });
+
+  function endLookDrag(e) {
+    if (lookPointerId === null || e.pointerId !== lookPointerId) return;
+    const wasTap = lookDragDist < 10;
+    lookPointerId = null;
+    try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (_) {}
+    // Quick click/tap on desktop shoots; drag rotates camera angle cleanly without misfiring!
+    if (wasTap && e.button === 0 && !isMobileMode && state === 'playing' && playerMode === 'onfoot') {
+      firePlayerGun();
+    }
+  }
+  renderer.domElement.addEventListener('pointerup', endLookDrag);
+  renderer.domElement.addEventListener('pointercancel', endLookDrag);
   if (btnExitEnter) btnExitEnter.addEventListener('click', toggleExitEnterVehicle);
   if (btnFire) btnFire.addEventListener('pointerdown', (e) => { e.preventDefault(); firePlayerGun(); });
 
@@ -3504,16 +3541,18 @@
         interactPromptEl.classList.add('hidden');
       }
 
-      // GTA Over-the-Shoulder Third-Person Camera!
+      // GTA Over-the-Shoulder 360° Orbit Camera (Drag screen on phone or mouse on PC to look around!)
       _right.set(Math.cos(heading), 0, -Math.sin(heading));
-      _camTarget.copy(playerPos).addScaledVector(_fwd, -4.4).addScaledVector(_right, 0.75);
-      _camTarget.y += 2.25;
-      _lookTarget.copy(playerPos).addScaledVector(_fwd, 24).addScaledVector(_right, 0.35);
-      _lookTarget.y += 1.5;
+      const camBack = 4.2 * Math.cos(onFootPitch);
+      const camLift = 2.15 + Math.sin(onFootPitch) * 3.0;
+      _camTarget.copy(playerPos).addScaledVector(_fwd, -camBack).addScaledVector(_right, 0.72);
+      _camTarget.y += Math.max(0.75, camLift);
+      _lookTarget.copy(playerPos).addScaledVector(_fwd, 22 * Math.cos(onFootPitch)).addScaledVector(_right, 0.35);
+      _lookTarget.y += 1.55 - Math.sin(onFootPitch) * 14.0;
 
       camera.fov += (65 - camera.fov) * (1 - Math.exp(-8 * dt));
       camera.updateProjectionMatrix();
-      camera.position.lerp(_camTarget, 1 - Math.exp(-12 * dt));
+      camera.position.lerp(_camTarget, 1 - Math.exp(-16 * dt));
       camera.lookAt(_lookTarget);
 
       sunLight.position.set(playerPos.x + 65, playerPos.y + 85, playerPos.z - 100);

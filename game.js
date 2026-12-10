@@ -323,6 +323,75 @@
       isEV: false,
       isBike: false,
     },
+    sajha_bus: {
+      name: 'Sajha Yatayat Bus',
+      glb: 'assets/sajha_bus.glb',
+      mass: 9500,
+      engineForce: 46000,
+      brakeForce: 74000,
+      dragArea: 4.5,
+      maxSpeedKmh: 85,
+      steerRate: 1.45,
+      grip: 8.2,
+      driftGrip: 3.4,
+      offroadGrip: 0.72,
+      rollFactor: 0.085,
+      pitchFactor: 0.032,
+      wheelRadius: 0.48,
+      radius: 2.65,
+      camDist: 12.6,
+      camHeight: 5.0,
+      hoodPos: [0, 2.35, -3.6],
+      audioType: 'truck',
+      isEV: false,
+      isBike: false,
+    },
+    ktm_taxi: {
+      name: 'Kathmandu Taxi',
+      glb: 'assets/ktm_taxi.glb',
+      mass: 1050,
+      engineForce: 11200,
+      brakeForce: 19500,
+      dragArea: 0.72,
+      maxSpeedKmh: 125,
+      steerRate: 2.55,
+      grip: 11.2,
+      driftGrip: 4.4,
+      offroadGrip: 0.76,
+      rollFactor: 0.075,
+      pitchFactor: 0.038,
+      wheelRadius: 0.30,
+      radius: 1.45,
+      camDist: 6.8,
+      camHeight: 2.8,
+      hoodPos: [0, 1.32, -0.75],
+      audioType: 'micro',
+      isEV: false,
+      isBike: false,
+    },
+    dio_scooter: {
+      name: 'Honda Dio Scooter',
+      glb: 'assets/dio_scooter.glb',
+      mass: 175,
+      engineForce: 1350,
+      brakeForce: 2800,
+      dragArea: 0.44,
+      maxSpeedKmh: 85,
+      steerRate: 3.05,
+      grip: 12.8,
+      driftGrip: 6.2,
+      offroadGrip: 0.78,
+      rollFactor: 0.36,
+      pitchFactor: 0.042,
+      wheelRadius: 0.24,
+      radius: 0.85,
+      camDist: 5.0,
+      camHeight: 2.2,
+      hoodPos: [0, 1.36, -0.3],
+      audioType: 'bike',
+      isEV: false,
+      isBike: true,
+    },
   };
 
   const GEAR_RATIOS = [0.0, 0.2, 0.37, 0.54, 0.72, 0.88, 1.15];
@@ -1249,18 +1318,18 @@
   }
 
   let loadedAssets = 0;
-  const TOTAL_ASSETS = 33;
+  const TOTAL_ASSETS = 36;
 
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=9`,
+        `${url}?v=10`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
           if (loadingFill) loadingFill.style.width = `${Math.round((loadedAssets / TOTAL_ASSETS) * 100)}%`;
           const root = prepGLB(gltf.scene);
-          if (/(bike_|tesla_|scorpio|hiace|tata_|tipper_)/.test(url)) {
+          if (/(bike_|tesla_|scorpio|hiace|tata_|tipper_|sajha_bus|ktm_taxi|dio_scooter)/.test(url)) {
             enhanceVehicleMaterials(root);
           }
           resolve(root);
@@ -1458,12 +1527,16 @@
     const spec = CAR_SPECS[key];
     if (spec.isBike) {
       contactShadow.scale.set(0.42, 0.45, 1);
+    } else if (key === 'sajha_bus') {
+      contactShadow.scale.set(1.22, 1.85, 1);
     } else if (key === 'tata' || key === 'tipper') {
       contactShadow.scale.set(1.18, 1.48, 1);
+    } else if (key === 'ktm_taxi') {
+      contactShadow.scale.set(0.82, 0.80, 1);
     } else {
       contactShadow.scale.set(0.95, 1.0, 1);
     }
-    const zBack = spec.isBike ? 1.25 : key === 'tata' || key === 'tipper' ? 3.8 : 2.65;
+    const zBack = spec.isBike ? 1.25 : key === 'sajha_bus' ? 4.4 : key === 'tata' || key === 'tipper' ? 3.8 : 2.65;
     flameMat.color.setHex(spec.isEV ? 0x38bdf8 : 0xff6b00);
     nitroFlames.forEach((f, idx) => {
       f.position.z = zBack;
@@ -1722,8 +1795,11 @@
   const phewaBoats = [];
 
   function spawnAITraffic() {
-    const keysList = ['tata', 'tipper', 'scorpio', 'micro', 'tesla_plaid', 'cybertruck', 'duke390', 'pulsar220', 'bullet'];
-    for (let i = 0; i < 18; i++) {
+    const keysList = [
+      'ktm_taxi', 'sajha_bus', 'dio_scooter', 'scorpio', 'micro',
+      'tata', 'tipper', 'tesla_plaid', 'cybertruck', 'duke390', 'pulsar220', 'bullet',
+    ];
+    for (let i = 0; i < 22; i++) {
       const k = keysList[i % keysList.length];
       const tpl = vehicleTemplates[k];
       if (!tpl) continue;
@@ -1740,7 +1816,7 @@
         key: k,
         mesh,
         wheels,
-        u: (i / 18 + 0.04) % 1,
+        u: (i / 22 + 0.04) % 1,
         dir,
         laneOffset: dir === 1 ? -3.5 : 3.5, // NEPAL LEFT-HAND DRIVING!
         speedU: (dir === 1 ? 0.0038 : -0.0035) * (CAR_SPECS[k].maxSpeedKmh / 140),
@@ -1770,6 +1846,7 @@
         vanguardTpl, scoutTpl, heavyTpl, policeTpl,
         tata, tipper, scorpio, micro, plaid, cyber,
         fz, pulsar220, bullet, duke390, mt15,
+        sajhaBus, ktmTaxi, dioScooter,
       ] = await Promise.all([
         loadGLB('assets/newari_house.glb'),
         loadGLB('assets/modern_ktm_building.glb'),
@@ -1804,6 +1881,9 @@
         loadGLB('assets/bike_bullet.glb'),
         loadGLB('assets/bike_duke390.glb'),
         loadGLB('assets/bike_mt15.glb'),
+        loadGLB('assets/sajha_bus.glb'),
+        loadGLB('assets/ktm_taxi.glb'),
+        loadGLB('assets/dio_scooter.glb'),
       ]);
 
       playerCharTemplate = charTpl;
@@ -1827,6 +1907,9 @@
       vehicleTemplates.bullet = bullet;
       vehicleTemplates.duke390 = duke390;
       vehicleTemplates.mt15 = mt15;
+      vehicleTemplates.sajha_bus = sajhaBus;
+      vehicleTemplates.ktm_taxi = ktmTaxi;
+      vehicleTemplates.dio_scooter = dioScooter;
 
       // === Place Iconic Real-World Nepali Landmarks ===
       // 1. Bouddhanath Stupa right beside Chabahil · Bouddha!

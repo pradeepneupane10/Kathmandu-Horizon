@@ -26,7 +26,7 @@
   const asphaltMobile = document.getElementById('asphalt-mobile');
   const asphaltNitroFill = document.getElementById('asphalt-nitro-fill');
   const asphaltNitroLbl = document.getElementById('asphalt-nitro-lbl');
-  const btnAutoGas = document.getElementById('m-autogas');
+  const mobileSpeedEl = document.getElementById('mobile-speed-val');
   const questTitleEl = document.getElementById('quest-title');
   const questDescEl = document.getElementById('quest-desc');
   const questRewardEl = document.getElementById('quest-reward');
@@ -1195,15 +1195,25 @@
     0.04
   );
 
-  // 4. Solid Right Embankment / Muglin Rocky Cliff Wall / Flat Pokhara Lakeside Ground!
+  // 4. Solid Right Embankment / Smoothly-Tapered Muglin Cliff Wall / Open Pokhara Lakeside Ground!
+  // Smoothstep envelope prevents any abrupt 32m cliff wall block from cutting across the Pokhara entrance!
+  function getMuglinCliffHeight(f) {
+    if (f.u <= 0.37 || f.u >= 0.48) return 0;
+    const fadeIn = Math.min(1, Math.max(0, (f.u - 0.37) / 0.03));
+    const fadeOut = Math.min(1, Math.max(0, (0.48 - f.u) / 0.035));
+    const sIn = fadeIn * fadeIn * (3 - 2 * fadeIn);
+    const sOut = fadeOut * fadeOut * (3 - 2 * fadeOut);
+    return 28 * sIn * sOut;
+  }
   buildBand(
     () => SHOULDER_HALF_W, (f) => f.pos.y - 0.05,
-    (f) => (f.region === 'muglin' ? 44 : 56),
-    (f) => (
-      f.region === 'muglin' ? f.pos.y + 32 :
-      (f.region === 'kathmandu' || (f.region === 'pokhara' && f.pos.y < 6.0)) ? f.pos.y - 0.14 :
-      -14.5
-    ),
+    (f) => (f.region === 'muglin' ? 30 : f.region === 'pokhara' ? 34 : 52),
+    (f) => {
+      const cliffH = getMuglinCliffHeight(f);
+      if (cliffH > 0.05) return f.pos.y + cliffH;
+      if (f.region === 'kathmandu' || (f.region === 'pokhara' && f.pos.y < 6.0)) return f.pos.y - 0.14;
+      return -14.5;
+    },
     new THREE.MeshStandardMaterial({ color: 0x564a3e, roughness: 0.94, flatShading: true }),
     0.04
   );
@@ -1323,7 +1333,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=10`,
+        `${url}?v=11`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1930,16 +1940,16 @@
       airport.rotation.y = Math.atan2(af.tangent.x, af.tangent.z);
       scene.add(airport);
 
-      // 3. Iconic PUMDIKOT LORD SHIVA STATUE on a Solid 3D Hilltop Plateau overlooking Pokhara & Phewa Lake!
+      // 3. Iconic PUMDIKOT LORD SHIVA STATUE on a Solid 3D Hilltop Plateau (safely offset from road!)
       const pChowk = getChowkById('pumdikot');
       const pIdx = Math.floor(pChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
       const pf = roadFrames[pIdx];
-      const shivaPos = pf.pos.clone().addScaledVector(pf.right, 26);
+      const shivaPos = pf.pos.clone().addScaledVector(pf.right, 38);
 
-      // Solid rocky hillside summit plateau directly beneath Lord Shiva Statue (no overhanging base!)
+      // Solid rocky hillside summit plateau directly beneath Lord Shiva Statue (zero road overlap!)
       const plateauH = shivaPos.y + 16;
       const pumdikotHill = new THREE.Mesh(
-        new THREE.CylinderGeometry(18.5, 42, plateauH, 14),
+        new THREE.CylinderGeometry(16, 25, plateauH, 16),
         new THREE.MeshStandardMaterial({ color: 0x3d4d34, roughness: 0.94, flatShading: true })
       );
       pumdikotHill.position.set(shivaPos.x, shivaPos.y - plateauH / 2 + 1.0, shivaPos.z);
@@ -2518,10 +2528,9 @@
   bindHold('m-drift', 'drift');
   bindHold('m-nitro', 'nitro');
 
-  // Asphalt Mobile Auto-Gas & Touch Mode Toggle
-  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 1024);
+  // Mobile Touch Mode Toggle (NO auto-gas — vehicle only moves when player presses GAS/NITRO!)
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 950);
   let isMobileMode = isTouchDevice;
-  let autoGasEnabled = isTouchDevice;
 
   function syncMobileModeUI() {
     document.body.classList.toggle('mobile-mode', isMobileMode);
@@ -2529,29 +2538,15 @@
       btnTouchToggle.classList.toggle('active', isMobileMode);
       btnTouchToggle.textContent = isMobileMode ? 'MOBILE ON' : 'MOBILE';
     }
-    if (btnAutoGas) {
-      btnAutoGas.classList.toggle('active', autoGasEnabled);
-      btnAutoGas.textContent = autoGasEnabled ? 'AUTO GAS' : 'MANUAL';
-    }
   }
   syncMobileModeUI();
 
   if (btnTouchToggle) {
     btnTouchToggle.addEventListener('click', () => {
       isMobileMode = !isMobileMode;
-      autoGasEnabled = isMobileMode;
       syncMobileModeUI();
       if (state === 'playing') {
-        showQuip(isMobileMode ? 'ASPHALT MOBILE HUD ENABLED' : 'DESKTOP HUD MODE', '#38bdf8');
-      }
-    });
-  }
-  if (btnAutoGas) {
-    btnAutoGas.addEventListener('click', () => {
-      autoGasEnabled = !autoGasEnabled;
-      syncMobileModeUI();
-      if (state === 'playing') {
-        showQuip(autoGasEnabled ? 'ASPHALT AUTO-ACCELERATE ON' : 'MANUAL THROTTLE', '#10b981');
+        showQuip(isMobileMode ? 'MOBILE CONTROLS ON' : 'DESKTOP HUD MODE', '#38bdf8');
       }
     });
   }
@@ -3222,7 +3217,7 @@
 
     let driveForce = 0;
     let brakeForce = 0;
-    const wantGas = keys.gas || isNitro || (isMobileMode && autoGasEnabled && !keys.brake);
+    const wantGas = keys.gas || isNitro;
     if (wantGas) {
       if (forwardVel < activeMaxMs) {
         // Smoothly taper drive force as approaching vehicle's true top speed limit
@@ -3617,6 +3612,9 @@
     tachArc.style.strokeDasharray = `${(rpmNorm * 348).toFixed(1)} 465`;
     tachArc.style.stroke = rpmNorm > 0.85 ? '#f5b700' : spec.isEV ? '#38bdf8' : '#e11d48';
     nitroArc.style.strokeDasharray = `${((nitro / 100) * 273).toFixed(1)} 365`;
+    if (mobileSpeedEl) {
+      mobileSpeedEl.textContent = `${Math.round(speedKmh)}`;
+    }
     if (asphaltNitroFill) {
       asphaltNitroFill.style.width = `${Math.max(0, Math.min(100, nitro)).toFixed(1)}%`;
       asphaltNitroFill.classList.toggle('shockwave', isNitro || nitro >= 98);

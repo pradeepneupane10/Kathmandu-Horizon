@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>KATHMANDU HORIZON — Asphalt Nepal Edition</title>
-  <link rel="stylesheet" href="style.css?v=10" />
+  <link rel="stylesheet" href="style.css?v=11" />
 </head>
 <body>
   <div id="viewport">
@@ -135,14 +135,11 @@
     <div id="interact-prompt" class="hidden">PRESS [F] TO ENTER VEHICLE</div>
     <div id="quip-layer"></div>
 
-    <!-- Asphalt Legends-Style Sleek Mobile Touch Controls -->
+    <!-- Clean, Minimal, Thumb-Friendly Mobile Touch Controls -->
     <div id="asphalt-mobile" class="hidden">
-      <!-- Left Hand: Asphalt Angled Steer Left / Right + Drift/Brake Trigger -->
+      <!-- Bottom-Left: Steer Left / Right + Compact GTA Exit -->
       <div class="asp-left-cluster">
-        <button id="m-drift" class="asp-drift-btn" aria-label="Drift and Brake">
-          <span class="asp-icon">⟲</span>
-          <span>DRIFT / BRK</span>
-        </button>
+        <button id="m-exit" class="asp-mini-btn accent" aria-label="Exit or Enter Vehicle">EXIT</button>
         <div class="asp-steer-row">
           <button id="m-left" class="asp-steer-btn" aria-label="Steer Left">
             <svg viewBox="0 0 24 24"><path d="M15.4 7.4L10.8 12l4.6 4.6L14 18l-6-6 6-6z" fill="currentColor"/></svg>
@@ -153,20 +150,22 @@
         </div>
       </div>
 
-      <!-- Right Hand: Asphalt Nitro Shockwave + Auto-Gas Toggle + GTA Exit/Fire -->
+      <!-- Bottom-Center: Clean Digital Speed Readout -->
+      <div class="mobile-speed-box">
+        <span id="mobile-speed-val">0</span>
+        <span class="mobile-speed-unit">KM/H</span>
+      </div>
+
+      <!-- Bottom-Right: Clean Brake + Gas + Nitro + On-Foot Fire -->
       <div class="asp-right-cluster">
-        <div class="asp-gta-row">
-          <button id="m-autogas" class="asp-mini-btn active" aria-label="Auto Accelerate">AUTO GAS</button>
-          <button id="m-exit" class="asp-mini-btn accent" aria-label="Exit or Enter Vehicle">EXIT</button>
+        <div class="asp-top-actions">
           <button id="m-fire" class="asp-mini-btn danger hidden" aria-label="Fire Weapon">FIRE</button>
+          <button id="m-drift" class="asp-mini-btn" aria-label="Drift">DRIFT</button>
+          <button id="m-nitro" class="asp-nitro-btn" aria-label="Nitro">⚡ NITRO</button>
         </div>
         <div class="asp-action-row">
-          <button id="m-rev" class="asp-rev-btn" aria-label="Reverse">REV</button>
-          <button id="m-gas" class="asp-gas-btn" aria-label="Throttle">GAS</button>
-          <button id="m-nitro" class="asp-nitro-btn" aria-label="Nitro Shockwave">
-            <span class="nitro-bolt">⚡</span>
-            <span>NITRO</span>
-          </button>
+          <button id="m-rev" class="asp-rev-btn" aria-label="Brake or Reverse">BRK</button>
+          <button id="m-gas" class="asp-gas-btn" aria-label="Accelerate">GAS</button>
         </div>
       </div>
     </div>
@@ -303,7 +302,7 @@
 
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
-  <script src="audio.js?v=10"></script>
-  <script src="game.js?v=10"></script>
+  <script src="audio.js?v=11"></script>
+  <script src="game.js?v=11"></script>
 </body>
 </html>

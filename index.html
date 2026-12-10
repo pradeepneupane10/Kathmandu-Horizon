@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>KATHMANDU HORIZON — Open-World Nepal</title>
-  <link rel="stylesheet" href="style.css?v=8" />
+  <title>KATHMANDU HORIZON — Asphalt Nepal Edition</title>
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
   <div id="viewport">
     <div id="canvas-mount"></div>
     <div id="nitro-vignette"></div>
 
-    <!-- AAA Asset Loading Bar -->
+    <!-- AAA Asset Loading Screen -->
     <div id="loading-overlay">
       <div class="loading-box">
         <div class="loading-title">KATHMANDU <span>HORIZON</span></div>
@@ -28,17 +28,17 @@
       </div>
     </div>
 
-    <!-- Top Motorsport Telemetry HUD -->
+    <!-- Asphalt-Style Top Motorsport HUD -->
     <header id="hud" class="hidden">
       <div class="hud-left">
-        <div class="telemetry-strip">
+        <div class="asphalt-telemetry">
           <div class="t-metric">
             <span class="t-label">SCORE</span>
             <span id="hud-score" class="t-val">0</span>
           </div>
           <div class="t-sep"></div>
           <div class="t-metric accent-green">
-            <span class="t-label">CREDITS</span>
+            <span class="t-label">CR</span>
             <span id="hud-rupees" class="t-val">Rs. 0</span>
           </div>
           <div class="t-sep"></div>
@@ -48,25 +48,31 @@
           </div>
         </div>
 
-        <!-- Compact Objective Card -->
         <div id="quest-card" class="quest-card">
           <div class="quest-header">
             <span class="quest-tag">OBJECTIVE</span>
-            <span id="quest-reward" class="quest-reward">+Rs. 2,500</span>
+            <span id="quest-reward" class="quest-reward">+Rs. 4,000</span>
           </div>
-          <div id="quest-title" class="quest-title">Koteshwor → Kalanki Express</div>
-          <div id="quest-desc" class="quest-desc">Proceed to Kalanki Chowk</div>
+          <div id="quest-title" class="quest-title">Pokhara Lakeside → Pumdikot Shiva</div>
+          <div id="quest-desc" class="quest-desc">Climb the Pokhara hills to Lord Shiva Statue</div>
           <div class="quest-bar"><div id="quest-bar-fill"></div></div>
         </div>
       </div>
 
+      <!-- Asphalt Top-Center Nitro Shockwave Bar + Chowk Banner -->
       <div class="hud-center">
+        <div class="asphalt-nitro-wrap">
+          <div class="asphalt-nitro-track">
+            <div id="asphalt-nitro-fill" class="asphalt-nitro-fill"></div>
+          </div>
+          <div id="asphalt-nitro-lbl" class="asphalt-nitro-lbl">NITRO READY</div>
+        </div>
         <div id="zone-pill" class="zone-pill">KOTESHWOR CHOWK · कोटेश्वर चोक</div>
         <div class="fast-travel-bar">
-          <button class="ft-btn active" data-region="kathmandu" title="Fast Travel: Kathmandu (1)">KTM</button>
-          <button class="ft-btn" data-region="sindhuli" title="Fast Travel: Sindhuli (2)">SINDHULI</button>
-          <button class="ft-btn" data-region="muglin" title="Fast Travel: Muglin (3)">MUGLIN</button>
-          <button class="ft-btn" data-region="pokhara" title="Fast Travel: Pokhara Lakeside & Pumdikot (4)">POKHARA</button>
+          <button class="ft-btn active" data-region="kathmandu" title="Kathmandu (1)">KTM</button>
+          <button class="ft-btn" data-region="sindhuli" title="Sindhuli (2)">SINDHULI</button>
+          <button class="ft-btn" data-region="muglin" title="Muglin (3)">MUGLIN</button>
+          <button class="ft-btn" data-region="pokhara" title="Pokhara (4)">POKHARA</button>
         </div>
         <div id="skill-chain" class="hidden">
           <div id="skill-label">DRIFT CHAIN</div>
@@ -83,9 +89,10 @@
         <div class="hud-tools">
           <button id="btn-garage-hud" class="hud-btn" title="Garage (V)">GARAGE</button>
           <button id="btn-cam" class="hud-btn" title="Camera (C)">CHASE</button>
-          <button id="btn-time" class="hud-btn" title="Time of Day (T)">SUNSET</button>
+          <button id="btn-time" class="hud-btn" title="Time (T)">SUNSET</button>
           <button id="btn-weather" class="hud-btn" title="Weather (R)">CLEAR</button>
-          <button id="btn-mute" class="hud-btn icon-only" title="Audio (M)">SFX</button>
+          <button id="btn-touch-toggle" class="hud-btn" title="Toggle Mobile Controls">MOBILE</button>
+          <button id="btn-mute" class="hud-btn" title="Audio (M)">SFX</button>
         </div>
         <div class="status-pills-row">
           <span id="wanted-stars" class="wanted-stars hidden">★</span>
@@ -96,13 +103,13 @@
       </div>
     </header>
 
-    <!-- GPS Mini-Map (Top-Left on Mobile Landscape / Bottom-Left on Desktop) -->
+    <!-- Valley GPS Mini-Map -->
     <div id="minimap-wrap" class="hidden">
-      <canvas id="minimapCanvas" width="176" height="176"></canvas>
+      <canvas id="minimapCanvas" width="164" height="164"></canvas>
       <div class="minimap-label">VALLEY GPS</div>
     </div>
 
-    <!-- Bottom-Right Precision Circular Tachometer -->
+    <!-- Precision Circular Tachometer -->
     <div id="tachometer" class="hidden">
       <svg viewBox="0 0 180 180" class="tach-svg">
         <circle cx="90" cy="90" r="74" class="tach-track" />
@@ -118,22 +125,57 @@
       <div class="tach-hints">
         <span><kbd>W</kbd><kbd>S</kbd> Drive</span>
         <span><kbd>SPACE</kbd> Drift</span>
-        <span><kbd>SHIFT</kbd> Boost</span>
+        <span><kbd>SHIFT</kbd> Nitro</span>
+        <span><kbd>F</kbd> Exit</span>
       </div>
     </div>
 
     <!-- GTA On-Foot Crosshair & Interact Prompt -->
     <div id="crosshair" class="hidden"></div>
     <div id="interact-prompt" class="hidden">PRESS [F] TO ENTER VEHICLE</div>
-
-    <!-- Floating Telemetry Notifications -->
     <div id="quip-layer"></div>
+
+    <!-- Asphalt Legends-Style Sleek Mobile Touch Controls -->
+    <div id="asphalt-mobile" class="hidden">
+      <!-- Left Hand: Asphalt Angled Steer Left / Right + Drift/Brake Trigger -->
+      <div class="asp-left-cluster">
+        <button id="m-drift" class="asp-drift-btn" aria-label="Drift and Brake">
+          <span class="asp-icon">⟲</span>
+          <span>DRIFT / BRK</span>
+        </button>
+        <div class="asp-steer-row">
+          <button id="m-left" class="asp-steer-btn" aria-label="Steer Left">
+            <svg viewBox="0 0 24 24"><path d="M15.4 7.4L10.8 12l4.6 4.6L14 18l-6-6 6-6z" fill="currentColor"/></svg>
+          </button>
+          <button id="m-right" class="asp-steer-btn" aria-label="Steer Right">
+            <svg viewBox="0 0 24 24"><path d="M8.6 16.6L13.2 12 8.6 7.4 10 6l6 6-6 6z" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Hand: Asphalt Nitro Shockwave + Auto-Gas Toggle + GTA Exit/Fire -->
+      <div class="asp-right-cluster">
+        <div class="asp-gta-row">
+          <button id="m-autogas" class="asp-mini-btn active" aria-label="Auto Accelerate">AUTO GAS</button>
+          <button id="m-exit" class="asp-mini-btn accent" aria-label="Exit or Enter Vehicle">EXIT</button>
+          <button id="m-fire" class="asp-mini-btn danger hidden" aria-label="Fire Weapon">FIRE</button>
+        </div>
+        <div class="asp-action-row">
+          <button id="m-rev" class="asp-rev-btn" aria-label="Reverse">REV</button>
+          <button id="m-gas" class="asp-gas-btn" aria-label="Throttle">GAS</button>
+          <button id="m-nitro" class="asp-nitro-btn" aria-label="Nitro Shockwave">
+            <span class="nitro-bolt">⚡</span>
+            <span>NITRO</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- AAA Showroom Garage Overlay -->
     <section id="start-screen" class="overlay">
       <div class="showroom-top">
         <div class="brand-lockup">
-          <div class="brand-kicker">OPEN-WORLD NEPAL · LEFT-HAND DRIVE</div>
+          <div class="brand-kicker">ASPHALT NEPAL · OPEN-WORLD FREE-ROAM</div>
           <h1 class="hero-title">KATHMANDU <span>HORIZON</span></h1>
         </div>
         <div class="showroom-controls">
@@ -167,7 +209,7 @@
               <button class="swatch" data-paint="0x0284c7" title="Phewa Cyan" style="background:#0284c7"></button>
             </div>
           </div>
-          <button id="btn-start" class="launch-btn">DRIVE</button>
+          <button id="btn-start" class="launch-btn">PLAY</button>
         </div>
 
         <div class="car-rail">
@@ -243,7 +285,7 @@
 
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
-  <script src="audio.js?v=8"></script>
-  <script src="game.js?v=8"></script>
+  <script src="audio.js?v=9"></script>
+  <script src="game.js?v=9"></script>
 </body>
 </html>

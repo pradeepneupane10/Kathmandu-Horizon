@@ -19,9 +19,14 @@
   const wantedStarsEl = document.getElementById('wanted-stars');
   const crosshairEl = document.getElementById('crosshair');
   const interactPromptEl = document.getElementById('interact-prompt');
-  const btnExitEnter = document.getElementById('btn-exit-enter');
-  const btnFire = document.getElementById('btn-fire');
-  const joyLabelEl = document.getElementById('joystick-label');
+  const btnExitEnter = document.getElementById('m-exit');
+  const btnFire = document.getElementById('m-fire');
+  const joyLabelEl = null;
+  const btnTouchToggle = document.getElementById('btn-touch-toggle');
+  const asphaltMobile = document.getElementById('asphalt-mobile');
+  const asphaltNitroFill = document.getElementById('asphalt-nitro-fill');
+  const asphaltNitroLbl = document.getElementById('asphalt-nitro-lbl');
+  const btnAutoGas = document.getElementById('m-autogas');
   const questTitleEl = document.getElementById('quest-title');
   const questDescEl = document.getElementById('quest-desc');
   const questRewardEl = document.getElementById('quest-reward');
@@ -388,6 +393,222 @@
   sunLight.shadow.camera.bottom = -sd;
   scene.add(sunLight);
   scene.add(sunLight.target);
+
+  // =========================================================================
+  // === PHOTOREALISTIC PBR ENVIRONMENT REFLECTIONS & PROCEDURAL TEXTURES  ===
+  // =========================================================================
+  const pmremGen = new THREE.PMREMGenerator(renderer);
+  pmremGen.compileEquirectangularShader();
+  let currentEnvRT = null;
+
+  function buildSkyEnvMap(timeKey) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    if (timeKey === 'night') {
+      g.addColorStop(0.0, '#04091a');
+      g.addColorStop(0.38, '#102048');
+      g.addColorStop(0.50, '#1e3a6d');
+      g.addColorStop(0.54, '#0c1324');
+      g.addColorStop(1.0, '#05070e');
+    } else if (timeKey === 'dawn') {
+      g.addColorStop(0.0, '#2a5d96');
+      g.addColorStop(0.36, '#7cb4db');
+      g.addColorStop(0.50, '#ffe7c2');
+      g.addColorStop(0.56, '#5c6670');
+      g.addColorStop(1.0, '#22262b');
+    } else {
+      // Sunset — rich Forza / Asphalt golden-magenta reflection bands
+      g.addColorStop(0.0, '#1d1030');
+      g.addColorStop(0.32, '#5a2b52');
+      g.addColorStop(0.47, '#ff8e4d');
+      g.addColorStop(0.51, '#ffe4a8');
+      g.addColorStop(0.55, '#3b2b33');
+      g.addColorStop(1.0, '#16141a');
+    }
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Bright studio / sun specular highlight & horizon rim strips for glossy car paint
+    const sunX = timeKey === 'night' ? 160 : 340;
+    const sunGrad = ctx.createRadialGradient(sunX, 114, 4, sunX, 114, 72);
+    sunGrad.addColorStop(0.0, timeKey === 'night' ? 'rgba(150,210,255,0.95)' : 'rgba(255,250,230,1.0)');
+    sunGrad.addColorStop(0.35, timeKey === 'night' ? 'rgba(60,130,255,0.45)' : 'rgba(255,170,95,0.65)');
+    sunGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Crisp overhead light strips for realistic automotive showroom specular sheen
+    ctx.fillStyle = timeKey === 'night' ? 'rgba(56,189,248,0.38)' : 'rgba(255,245,230,0.42)';
+    ctx.fillRect(40, 44, 150, 12);
+    ctx.fillRect(280, 32, 175, 10);
+    if (timeKey === 'night') {
+      ctx.fillStyle = 'rgba(244,63,94,0.35)';
+      ctx.fillRect(90, 118, 90, 8);
+      ctx.fillStyle = 'rgba(56,189,248,0.4)';
+      ctx.fillRect(310, 116, 110, 8);
+    }
+
+    const eqTex = new THREE.CanvasTexture(c);
+    eqTex.mapping = THREE.EquirectangularReflectionMapping;
+    eqTex.encoding = THREE.sRGBEncoding;
+    const nextRT = pmremGen.fromEquirectangular(eqTex);
+    eqTex.dispose();
+    if (currentEnvRT) currentEnvRT.dispose();
+    currentEnvRT = nextRT;
+    scene.environment = currentEnvRT.texture;
+  }
+
+  // Procedural PBR micro-detail maps (zero extra downloads)
+  function makeCarbonTex() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#383838';
+    ctx.fillRect(0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 8) {
+      for (let x = 0; x < 64; x += 8) {
+        const alt = ((x + y) / 8) % 2 === 0;
+        ctx.fillStyle = alt ? '#787878' : '#1e1e1e';
+        ctx.fillRect(x, y, 7, 4);
+        ctx.fillStyle = alt ? '#242424' : '#646464';
+        ctx.fillRect(x, y + 4, 7, 4);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(6, 6);
+    return t;
+  }
+
+  function makeBrushedMetalTex() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y++) {
+      const v = 105 + Math.floor(Math.random() * 48);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, 128, 1);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(4, 4);
+    return t;
+  }
+
+  function makeTireTreadTex() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#202020';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#9a9a9a';
+    ctx.lineWidth = 4;
+    for (let y = -16; y < 144; y += 16) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(64, y + 12);
+      ctx.lineTo(128, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#141414';
+    ctx.fillRect(58, 0, 12, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(6, 2);
+    return t;
+  }
+
+  function makePaintFlakeTex() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 1600; i++) {
+      const v = 112 + Math.floor(Math.random() * 32);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(Math.random() * 128, Math.random() * 128, 1.5, 1.5);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(8, 8);
+    return t;
+  }
+
+  const pbrCarbonTex = makeCarbonTex();
+  const pbrBrushedTex = makeBrushedMetalTex();
+  const pbrTireTex = makeTireTreadTex();
+  const pbrFlakeTex = makePaintFlakeTex();
+
+  function enhanceVehicleMaterials(root) {
+    root.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const name = (obj.name || '').toLowerCase();
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      mats.forEach((m) => {
+        if (!m || !m.isMeshStandardMaterial) return;
+        const mName = (m.name || '').toLowerCase();
+        const tag = `${name} ${mName}`;
+        const col = m.color || new THREE.Color(0xffffff);
+        const lum = 0.299 * col.r + 0.587 * col.g + 0.114 * col.b;
+        const maxC = Math.max(col.r, col.g, col.b);
+        const minC = Math.min(col.r, col.g, col.b);
+        const sat = maxC > 0.001 ? (maxC - minC) / maxC : 0;
+
+        if (tag.includes('tire') || tag.includes('rubber') || tag.includes('grip') || tag.includes('seat')) {
+          m.roughness = 0.84;
+          m.metalness = 0.05;
+          m.bumpMap = pbrTireTex;
+          m.bumpScale = 0.025;
+          m.envMapIntensity = 0.45;
+        } else if (tag.includes('glass') || tag.includes('windshield') || tag.includes('visor') || tag.includes('window')) {
+          m.roughness = 0.05;
+          m.metalness = 0.92;
+          m.envMapIntensity = 2.1;
+          m.transparent = true;
+          m.opacity = Math.min(m.opacity || 0.78, 0.78);
+        } else if (tag.includes('headlight') || tag.includes('drl') || tag.includes('taillight') || tag.includes('brake_light') || tag.includes('glow') || tag.includes('emissive')) {
+          m.emissiveIntensity = Math.max(m.emissiveIntensity || 1.2, 2.2);
+          m.roughness = 0.1;
+          m.envMapIntensity = 1.6;
+        } else if (tag.includes('chrome') || tag.includes('rim') || tag.includes('disc') || tag.includes('fork') || tag.includes('exhaust') || tag.includes('muffler') || tag.includes('mirror') || tag.includes('steel') || tag.includes('engine') || tag.includes('alloy')) {
+          m.metalness = Math.max(m.metalness || 0.85, 0.88);
+          m.roughness = Math.min(m.roughness || 0.22, 0.2);
+          m.bumpMap = pbrBrushedTex;
+          m.bumpScale = 0.006;
+          m.envMapIntensity = 1.9;
+        } else if (tag.includes('rider') || tag.includes('skin') || tag.includes('jacket') || tag.includes('jeans') || tag.includes('boot') || tag.includes('backpack')) {
+          m.roughness = Math.max(m.roughness || 0.65, 0.62);
+          m.metalness = Math.min(m.metalness || 0.08, 0.1);
+          m.envMapIntensity = 0.6;
+        } else if (tag.includes('chassis') || tag.includes('frame') || tag.includes('swingarm') || tag.includes('carbon') || tag.includes('mudguard') || tag.includes('fender')) {
+          m.metalness = 0.42;
+          m.roughness = 0.36;
+          m.bumpMap = pbrCarbonTex;
+          m.bumpScale = 0.012;
+          m.envMapIntensity = 1.15;
+        } else if (sat > 0.18 || lum > 0.25) {
+          // Glossy Automotive Metallic Clearcoat Paint!
+          m.metalness = Math.max(m.metalness || 0.55, 0.62);
+          m.roughness = Math.min(m.roughness || 0.22, 0.17);
+          m.bumpMap = pbrFlakeTex;
+          m.bumpScale = 0.003;
+          m.envMapIntensity = 1.85;
+        } else {
+          // Dark satin trim / underbody
+          m.metalness = Math.max(m.metalness || 0.35, 0.35);
+          m.roughness = Math.min(m.roughness || 0.42, 0.38);
+          m.envMapIntensity = 1.1;
+        }
+        m.needsUpdate = true;
+      });
+    });
+  }
 
   // =========================================================================
   // === STRICTLY NON-INTERSECTING OPEN-WORLD NEPAL LOOP:
@@ -1033,12 +1254,16 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=8`,
+        `${url}?v=9`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
           if (loadingFill) loadingFill.style.width = `${Math.round((loadedAssets / TOTAL_ASSETS) * 100)}%`;
-          resolve(prepGLB(gltf.scene));
+          const root = prepGLB(gltf.scene);
+          if (/(bike_|tesla_|scorpio|hiace|tata_|tipper_)/.test(url)) {
+            enhanceVehicleMaterials(root);
+          }
+          resolve(root);
         },
         undefined,
         reject
@@ -1077,6 +1302,25 @@
   const playerBody = new THREE.Group();
   playerRoot.add(playerBody);
   scene.add(playerRoot);
+
+  // Grounded Ambient Occlusion Contact Shadow beneath player vehicle
+  const aoCanvas = document.createElement('canvas');
+  aoCanvas.width = 128; aoCanvas.height = 128;
+  const aoCtx = aoCanvas.getContext('2d');
+  const aoGrad = aoCtx.createRadialGradient(64, 64, 12, 64, 64, 60);
+  aoGrad.addColorStop(0.0, 'rgba(0,0,0,0.72)');
+  aoGrad.addColorStop(0.55, 'rgba(0,0,0,0.38)');
+  aoGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+  aoCtx.fillStyle = aoGrad;
+  aoCtx.fillRect(0, 0, 128, 128);
+  const aoTex = new THREE.CanvasTexture(aoCanvas);
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 6.0),
+    new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, opacity: 0.82 })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.04;
+  playerRoot.add(contactShadow);
 
   const headSpot = new THREE.SpotLight(0xfff5d6, 2.4, 70, Math.PI / 4, 0.55, 1.2);
   headSpot.position.set(0, 1.5, -1.8);
@@ -1212,6 +1456,13 @@
     playerBody.add(activeVehicleMesh);
 
     const spec = CAR_SPECS[key];
+    if (spec.isBike) {
+      contactShadow.scale.set(0.42, 0.45, 1);
+    } else if (key === 'tata' || key === 'tipper') {
+      contactShadow.scale.set(1.18, 1.48, 1);
+    } else {
+      contactShadow.scale.set(0.95, 1.0, 1);
+    }
     const zBack = spec.isBike ? 1.25 : key === 'tata' || key === 'tipper' ? 3.8 : 2.65;
     flameMat.color.setHex(spec.isEV ? 0x38bdf8 : 0xff6b00);
     nitroFlames.forEach((f, idx) => {
@@ -1877,6 +2128,7 @@
     ambLight.intensity = p.ambInt;
     headSpot.intensity = key === 'night' ? 4.4 : 2.2;
     btnTime.textContent = p.label;
+    buildSkyEnvMap(key);
     document.querySelectorAll('.time-opt').forEach((b) => b.classList.toggle('active', b.dataset.time === key));
   }
 
@@ -2073,6 +2325,7 @@
     hud.classList.remove('hidden');
     tachometer.classList.remove('hidden');
     minimapWrap.classList.remove('hidden');
+    if (asphaltMobile) asphaltMobile.classList.remove('hidden');
     window.horizonAudio.startEngine();
     window.horizonAudio.playHorn(CAR_SPECS[selectedVehicle].audioType);
     showQuip(`DRIVING ${CAR_SPECS[selectedVehicle].name.toUpperCase()} 🇳🇵`, '#f5b700');
@@ -2096,6 +2349,7 @@
     hud.classList.add('hidden');
     tachometer.classList.add('hidden');
     minimapWrap.classList.add('hidden');
+    if (asphaltMobile) asphaltMobile.classList.add('hidden');
     startScreen.classList.remove('hidden');
   }
 
@@ -2160,15 +2414,64 @@
   function bindHold(id, prop) {
     const el = document.getElementById(id);
     if (!el) return;
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[prop] = true; });
-    el.addEventListener('pointerup', () => { keys[prop] = false; });
-    el.addEventListener('pointerleave', () => { keys[prop] = false; });
-    el.addEventListener('pointercancel', () => { keys[prop] = false; });
+    const setDown = (e) => {
+      e.preventDefault();
+      keys[prop] = true;
+      el.classList.add('pressed');
+    };
+    const setUp = () => {
+      keys[prop] = false;
+      el.classList.remove('pressed');
+    };
+    el.addEventListener('pointerdown', setDown);
+    el.addEventListener('pointerup', setUp);
+    el.addEventListener('pointerleave', setUp);
+    el.addEventListener('pointercancel', setUp);
   }
-  bindHold('btn-gas', 'gas');
-  bindHold('btn-brake', 'brake');
-  bindHold('btn-drift', 'drift');
-  bindHold('btn-nitro', 'nitro');
+  bindHold('m-left', 'left');
+  bindHold('m-right', 'right');
+  bindHold('m-gas', 'gas');
+  bindHold('m-rev', 'brake');
+  bindHold('m-drift', 'drift');
+  bindHold('m-nitro', 'nitro');
+
+  // Asphalt Mobile Auto-Gas & Touch Mode Toggle
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 1024);
+  let isMobileMode = isTouchDevice;
+  let autoGasEnabled = isTouchDevice;
+
+  function syncMobileModeUI() {
+    document.body.classList.toggle('mobile-mode', isMobileMode);
+    if (btnTouchToggle) {
+      btnTouchToggle.classList.toggle('active', isMobileMode);
+      btnTouchToggle.textContent = isMobileMode ? 'MOBILE ON' : 'MOBILE';
+    }
+    if (btnAutoGas) {
+      btnAutoGas.classList.toggle('active', autoGasEnabled);
+      btnAutoGas.textContent = autoGasEnabled ? 'AUTO GAS' : 'MANUAL';
+    }
+  }
+  syncMobileModeUI();
+
+  if (btnTouchToggle) {
+    btnTouchToggle.addEventListener('click', () => {
+      isMobileMode = !isMobileMode;
+      autoGasEnabled = isMobileMode;
+      syncMobileModeUI();
+      if (state === 'playing') {
+        showQuip(isMobileMode ? 'ASPHALT MOBILE HUD ENABLED' : 'DESKTOP HUD MODE', '#38bdf8');
+      }
+    });
+  }
+  if (btnAutoGas) {
+    btnAutoGas.addEventListener('click', () => {
+      autoGasEnabled = !autoGasEnabled;
+      syncMobileModeUI();
+      if (state === 'playing') {
+        showQuip(autoGasEnabled ? 'ASPHALT AUTO-ACCELERATE ON' : 'MANUAL THROTTLE', '#10b981');
+      }
+    });
+  }
 
   // === Multi-Touch Analog Mobile Steering Joystick ===
   const joyZone = document.getElementById('joystick-zone');
@@ -2836,7 +3139,8 @@
 
     let driveForce = 0;
     let brakeForce = 0;
-    if (keys.gas || isNitro) {
+    const wantGas = keys.gas || isNitro || (isMobileMode && autoGasEnabled && !keys.brake);
+    if (wantGas) {
       if (forwardVel < activeMaxMs) {
         // Smoothly taper drive force as approaching vehicle's true top speed limit
         const limiter = Math.max(0, 1 - Math.pow(forwardVel / activeMaxMs, 6));
@@ -2864,7 +3168,7 @@
 
     const netLong = driveForce + hillForce - aeroDrag - rollingRes - brakeSign;
     let longAccel = netLong / spec.mass;
-    if (!keys.gas && !keys.brake && !isNitro && Math.abs(forwardVel) < 0.6) {
+    if (!wantGas && !keys.brake && Math.abs(forwardVel) < 0.6) {
       forwardVel = 0;
       longAccel = 0;
     } else {
@@ -3230,6 +3534,13 @@
     tachArc.style.strokeDasharray = `${(rpmNorm * 348).toFixed(1)} 465`;
     tachArc.style.stroke = rpmNorm > 0.85 ? '#f5b700' : spec.isEV ? '#38bdf8' : '#e11d48';
     nitroArc.style.strokeDasharray = `${((nitro / 100) * 273).toFixed(1)} 365`;
+    if (asphaltNitroFill) {
+      asphaltNitroFill.style.width = `${Math.max(0, Math.min(100, nitro)).toFixed(1)}%`;
+      asphaltNitroFill.classList.toggle('shockwave', isNitro || nitro >= 98);
+    }
+    if (asphaltNitroLbl) {
+      asphaltNitroLbl.textContent = isNitro ? 'SHOCKWAVE ACTIVE' : nitro >= 98 ? 'SHOCKWAVE READY' : `NITRO ${Math.round(nitro)}%`;
+    }
 
     if (skillPts > 0) {
       skillLabelEl.textContent = skillLabel;

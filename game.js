@@ -443,13 +443,14 @@
     },
   };
 
-  // === Three.js Renderer (Tuned for Silky 60fps) ===
+  // === Three.js Renderer (Tuned for Silky 60fps on Desktop & Mobile!) ===
+  const isTouchHW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 950);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(63, window.innerWidth / window.innerHeight, 0.3, 1600);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const camera = new THREE.PerspectiveCamera(63, window.innerWidth / window.innerHeight, 0.3, isTouchHW ? 950 : 1600);
+  const renderer = new THREE.WebGLRenderer({ antialias: !isTouchHW, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(isTouchHW ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !isTouchHW;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -466,7 +467,7 @@
   scene.add(ambLight);
 
   const sunLight = new THREE.DirectionalLight(0xffa05c, 2.2);
-  sunLight.castShadow = true;
+  sunLight.castShadow = !isTouchHW;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 320;
@@ -1349,7 +1350,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=13`,
+        `${url}?v=14`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1825,7 +1826,8 @@
       'ktm_taxi', 'sajha_bus', 'dio_scooter', 'scorpio', 'micro',
       'tata', 'tipper', 'tesla_plaid', 'cybertruck', 'duke390', 'pulsar220', 'bullet',
     ];
-    for (let i = 0; i < 22; i++) {
+    const trafficCount = isTouchHW ? 14 : 22;
+    for (let i = 0; i < trafficCount; i++) {
       const k = keysList[i % keysList.length];
       const tpl = vehicleTemplates[k];
       if (!tpl) continue;
@@ -1842,7 +1844,7 @@
         key: k,
         mesh,
         wheels,
-        u: (i / 22 + 0.04) % 1,
+        u: (i / trafficCount + 0.04) % 1,
         dir,
         laneOffset: dir === 1 ? -3.5 : 3.5, // NEPAL LEFT-HAND DRIVING!
         speedU: (dir === 1 ? 0.0038 : -0.0035) * (CAR_SPECS[k].maxSpeedKmh / 140),
@@ -3031,8 +3033,16 @@
     });
   }
 
+  // Pre-cached road polylines for zero-GC 60fps GTA radar rendering!
+  const radarMainPts = roadFrames.filter((_, idx) => idx % 3 === 0).map((f) => f.pos);
+  radarMainPts.push(roadFrames[0].pos);
+  const radarExtraPtsList = extraRoads.map((r) => r.frames.filter((_, idx) => idx % 3 === 0).map((f) => f.pos));
+  let radarFrameTick = 0;
+
   // === GTA V Rotating Heading-Up Radar Mini-Map ===
   function drawMiniMap() {
+    radarFrameTick++;
+    if (isTouchHW && (radarFrameTick % 2 !== 0)) return;
     const W = minimapCanvas.width;
     const H = minimapCanvas.height;
     mmCtx.clearRect(0, 0, W, H);
@@ -3086,13 +3096,10 @@
       mmCtx.stroke();
     };
 
-    const mainPts = roadFrames.filter((_, idx) => idx % 2 === 0).map((f) => f.pos);
-    mainPts.push(roadFrames[0].pos);
-    drawRadarPoly(mainPts, Math.max(7, 15 * zoom), '#0c1117');
-    drawRadarPoly(mainPts, Math.max(4.5, 11 * zoom), '#7d8a97');
+    drawRadarPoly(radarMainPts, Math.max(7, 15 * zoom), '#0c1117');
+    drawRadarPoly(radarMainPts, Math.max(4.5, 11 * zoom), '#7d8a97');
 
-    for (const r of extraRoads) {
-      const rPts = r.frames.filter((_, idx) => idx % 2 === 0).map((f) => f.pos);
+    for (const rPts of radarExtraPtsList) {
       drawRadarPoly(rPts, Math.max(5.5, 11 * zoom), '#0c1117');
       drawRadarPoly(rPts, Math.max(3.5, 7.5 * zoom), '#6d7b89');
     }
@@ -3153,8 +3160,8 @@
 
     // Flashing Red/Blue Police Blips when Wanted!
     const flashBlue = Math.floor(roadTime * 8) % 2 === 0;
-    for (const n of npcList) {
-      if (n.dead) continue;
+    for (const n of npcs) {
+      if (n.deadTimer > 0) continue;
       const [nx, ny] = toRadar(n.pos.x, n.pos.z);
       if (nx < -6 || nx > W + 6 || ny < -6 || ny > H + 6) continue;
       mmCtx.fillStyle = n.isPolice && wantedLevel > 0 ? (flashBlue ? '#3b82f6' : '#ef4444') : n.hostile ? '#f97316' : '#94a3b8';
@@ -4073,7 +4080,7 @@
       skillBarFill.style.width = `${Math.max(0, (skillTimer / 3.2) * 100)}%`;
     }
 
-    drawMiniMap();
+    try { drawMiniMap(); } catch (_) {}
     renderer.render(scene, camera);
   }
 

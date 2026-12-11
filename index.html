@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>KATHMANDU HORIZON — Asphalt Nepal Edition</title>
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 <body>
   <div id="viewport">
@@ -15,7 +15,7 @@
     <div id="loading-overlay">
       <div class="loading-box">
         <div class="loading-title">KATHMANDU <span>HORIZON</span></div>
-        <div id="loading-status" class="loading-sub">LOADING NEPAL WORLD ASSETS (0 / 36)</div>
+        <div id="loading-status" class="loading-sub">LOADING NEPAL WORLD ASSETS (0 / 40)</div>
         <div class="loading-track"><div id="loading-fill"></div></div>
       </div>
     </div>
@@ -247,9 +247,11 @@
         </div>
         <div class="showroom-controls">
           <div class="seg-group">
+            <button class="time-opt" data-time="sunrise">SUNRISE</button>
+            <button class="time-opt" data-time="day">DAY</button>
             <button class="time-opt active" data-time="sunset">SUNSET</button>
             <button class="time-opt" data-time="night">NIGHT</button>
-            <button class="time-opt" data-time="dawn">DAWN</button>
+            <button class="time-opt" data-time="auto">AUTO</button>
           </div>
           <div class="record-pills">
             <span>BEST <strong id="start-best">0</strong></span>
@@ -380,7 +382,7 @@
 
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
-  <script src="audio.js?v=16"></script>
-  <script src="game.js?v=16"></script>
+  <script src="audio.js?v=17"></script>
+  <script src="game.js?v=17"></script>
 </body>
 </html>

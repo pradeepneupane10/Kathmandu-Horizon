@@ -433,34 +433,74 @@
   const CAM_MODES = ['CHASE', 'FAR', 'COCKPIT'];
 
   const TIME_PRESETS = {
+    sunrise: {
+      label: 'SUNRISE',
+      zenith: 0x163866,
+      mid: 0xd96b68,
+      horizon: 0xffb86c,
+      fog: 0xd48e76,
+      sunColor: 0xffc680,
+      sunInt: 2.35,
+      ambColor: 0xf4b698,
+      ambGround: 0x352c28,
+      ambInt: 1.25,
+      sunAz: 1.15,
+      sunEl: 0.14,
+      stars: 0.18,
+      cloudTint: 0xffd2a6,
+    },
+    day: {
+      label: 'DAY',
+      zenith: 0x195ea8,
+      mid: 0x5aa6e0,
+      horizon: 0xcbe8ff,
+      fog: 0x9ec8e6,
+      sunColor: 0xfff7e4,
+      sunInt: 2.5,
+      ambColor: 0xc8e4ff,
+      ambGround: 0x3d4a36,
+      ambInt: 1.4,
+      sunAz: 0.65,
+      sunEl: 0.72,
+      stars: 0.0,
+      cloudTint: 0xffffff,
+    },
     sunset: {
       label: 'SUNSET',
-      sky: 0x2d1a3b,
-      fog: 0x5c344a,
-      sunColor: 0xffa05c,
-      sunInt: 2.2,
-      ambColor: 0xb08090,
-      ambInt: 1.25,
+      zenith: 0x1a1238,
+      mid: 0x9c2f58,
+      horizon: 0xff7b38,
+      fog: 0x7d3a4f,
+      sunColor: 0xff8c42,
+      sunInt: 2.35,
+      ambColor: 0xd98492,
+      ambGround: 0x261d24,
+      ambInt: 1.2,
+      sunAz: -1.15,
+      sunEl: 0.11,
+      stars: 0.28,
+      cloudTint: 0xff9b66,
     },
     night: {
       label: 'NIGHT',
-      sky: 0x060b1c,
+      zenith: 0x030714,
+      mid: 0x0a1530,
+      horizon: 0x172b52,
       fog: 0x0d1730,
-      sunColor: 0x709aff,
-      sunInt: 0.85,
-      ambColor: 0x334675,
-      ambInt: 1.0,
-    },
-    dawn: {
-      label: 'DAWN',
-      sky: 0x4b82b8,
-      fog: 0x8eb8d9,
-      sunColor: 0xffe8c2,
-      sunInt: 2.1,
-      ambColor: 0xb2cee6,
-      ambInt: 1.35,
+      sunColor: 0x8eb4ff,
+      sunInt: 0.9,
+      ambColor: 0x3b5285,
+      ambGround: 0x111520,
+      ambInt: 0.95,
+      sunAz: -0.5,
+      sunEl: 0.36,
+      stars: 0.95,
+      cloudTint: 0x334c78,
     },
   };
+  let autoCycleEnabled = false;
+  let cyclePhase = 0.0; // 0=sunrise, 0.25=day, 0.5=sunset, 0.75=night
+  const currentSunDir = new THREE.Vector3(0.6, 0.2, -0.7).normalize();
 
   // === Three.js Renderer (Tuned for Silky 60fps on Desktop & Mobile!) ===
   const isTouchHW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 950);
@@ -500,6 +540,112 @@
   scene.add(sunLight.target);
 
   // =========================================================================
+  // === FORZA HORIZON CUSTOM GLSL ATMOSPHERIC SKY DOME + CLOUDS + STARS   ===
+  // =========================================================================
+  const skyUniforms = {
+    uZenith:    { value: new THREE.Color(0x1a1238) },
+    uMid:       { value: new THREE.Color(0x9c2f58) },
+    uHorizon:   { value: new THREE.Color(0xff7b38) },
+    uSunColor:  { value: new THREE.Color(0xffb86c) },
+    uCloudTint: { value: new THREE.Color(0xff9b66) },
+    uSunDir:    { value: currentSunDir.clone() },
+    uStarAlpha: { value: 0.28 },
+    uTime:      { value: 0.0 },
+  };
+  const skyDomeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uZenith;
+      uniform vec3 uMid;
+      uniform vec3 uHorizon;
+      uniform vec3 uSunColor;
+      uniform vec3 uCloudTint;
+      uniform vec3 uSunDir;
+      uniform float uStarAlpha;
+      uniform float uTime;
+      varying vec3 vWorldDir;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 4; i++) {
+          v += a * noise2(p);
+          p *= 2.04;
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 d = normalize(vWorldDir);
+        float h = clamp(d.y, -0.2, 1.0);
+        float t1 = smoothstep(-0.04, 0.24, h);
+        float t2 = smoothstep(0.18, 0.78, h);
+        vec3 col = mix(uHorizon, uMid, t1);
+        col = mix(col, uZenith, t2);
+
+        // Warm Mie atmospheric horizon scattering around the Sun / Moon
+        float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
+        float horizonGlow = pow(sunCos, 5.0) * (1.0 - smoothstep(0.0, 0.55, max(h, 0.0))) * 0.62;
+        float sunCorona = pow(sunCos, 48.0) * 0.75;
+        float sunDisc = smoothstep(0.9982, 0.9994, sunCos) * 2.2;
+        col += uSunColor * (horizonGlow + sunCorona + sunDisc);
+
+        // Soft Drifting Himalayan Volumetric Clouds
+        if (d.y > 0.02) {
+          vec2 uv = (d.xz / (d.y + 0.16)) * 1.45 + vec2(uTime * 0.012, uTime * 0.005);
+          float cl = fbm(uv);
+          float cloudMask = smoothstep(0.48, 0.76, cl) * smoothstep(0.02, 0.22, d.y) * 0.72;
+          float rim = pow(sunCos, 3.0) * 0.55;
+          vec3 cloudCol = mix(uCloudTint * 0.75, uSunColor * 1.15, rim);
+          col = mix(col, cloudCol, cloudMask);
+        }
+
+        // Subtle Twinkling Night/Twilight Stars
+        if (uStarAlpha > 0.02 && d.y > 0.08) {
+          vec2 starUV = floor(d.xz / (d.y + 0.35) * 190.0);
+          float st = hash21(starUV);
+          if (st > 0.993) {
+            float tw = 0.55 + 0.45 * sin(uTime * 3.0 + st * 90.0);
+            col += vec3(0.92, 0.96, 1.0) * tw * uStarAlpha * smoothstep(0.08, 0.35, d.y);
+          }
+        }
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(isTouchHW ? 840 : 1380, 28, 18), skyDomeMat);
+  skyDome.frustumCulled = false;
+  scene.add(skyDome);
+
+  // =========================================================================
   // === PHOTOREALISTIC PBR ENVIRONMENT REFLECTIONS & PROCEDURAL TEXTURES  ===
   // =========================================================================
   const pmremGen = new THREE.PMREMGenerator(renderer);
@@ -518,17 +664,24 @@
       g.addColorStop(0.50, '#1e3a6d');
       g.addColorStop(0.54, '#0c1324');
       g.addColorStop(1.0, '#05070e');
-    } else if (timeKey === 'dawn') {
-      g.addColorStop(0.0, '#2a5d96');
-      g.addColorStop(0.36, '#7cb4db');
-      g.addColorStop(0.50, '#ffe7c2');
-      g.addColorStop(0.56, '#5c6670');
-      g.addColorStop(1.0, '#22262b');
+    } else if (timeKey === 'day') {
+      g.addColorStop(0.0, '#195ea8');
+      g.addColorStop(0.36, '#6ab8f0');
+      g.addColorStop(0.50, '#eef8ff');
+      g.addColorStop(0.55, '#68737d');
+      g.addColorStop(1.0, '#262b30');
+    } else if (timeKey === 'sunrise') {
+      g.addColorStop(0.0, '#163866');
+      g.addColorStop(0.32, '#d96b68');
+      g.addColorStop(0.47, '#ffb86c');
+      g.addColorStop(0.51, '#fff0c4');
+      g.addColorStop(0.56, '#4c3832');
+      g.addColorStop(1.0, '#1d181a');
     } else {
-      // Sunset — rich Forza / Asphalt golden-magenta reflection bands
-      g.addColorStop(0.0, '#1d1030');
-      g.addColorStop(0.32, '#5a2b52');
-      g.addColorStop(0.47, '#ff8e4d');
+      // Golden Sunset — rich Forza Horizon golden-magenta reflection bands
+      g.addColorStop(0.0, '#1a1238');
+      g.addColorStop(0.32, '#9c2f58');
+      g.addColorStop(0.47, '#ff7b38');
       g.addColorStop(0.51, '#ffe4a8');
       g.addColorStop(0.55, '#3b2b33');
       g.addColorStop(1.0, '#16141a');
@@ -698,12 +851,26 @@
           m.bumpScale = 0.012;
           m.envMapIntensity = 1.15;
         } else if (sat > 0.18 || lum > 0.25) {
-          // Glossy Automotive Metallic Clearcoat Paint!
-          m.metalness = Math.max(m.metalness || 0.55, 0.62);
-          m.roughness = Math.min(m.roughness || 0.22, 0.17);
-          m.bumpMap = pbrFlakeTex;
-          m.bumpScale = 0.003;
-          m.envMapIntensity = 1.85;
+          // Forza Horizon Automotive Clearcoat Metallic Paint (MeshPhysicalMaterial)!
+          const clearcoatMat = new THREE.MeshPhysicalMaterial({
+            name: m.name,
+            color: m.color.clone(),
+            metalness: Math.max(m.metalness || 0.58, 0.66),
+            roughness: Math.min(m.roughness || 0.2, 0.15),
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            reflectivity: 1.0,
+            bumpMap: pbrFlakeTex,
+            bumpScale: 0.0025,
+            envMapIntensity: 2.25,
+          });
+          if (Array.isArray(obj.material)) {
+            const idx = obj.material.indexOf(m);
+            if (idx >= 0) obj.material[idx] = clearcoatMat;
+          } else {
+            obj.material = clearcoatMat;
+          }
+          return;
         } else {
           // Dark satin trim / underbody
           m.metalness = Math.max(m.metalness || 0.35, 0.35);
@@ -1263,10 +1430,56 @@
   valleyGround.position.set(140, -13.5, 120);
   scene.add(valleyGround);
 
-  // Flowing Animated Rivers (Muglin Trishuli + Sindhuli Sunkoshi) & Shimmering Pokhara Phewa Lake!
+  // Flowing Reflective Shimmering Water Shader (Phewa Lake + Trishuli + Sunkoshi!)
   const riverTex = makeRiverTex();
-  const riverMat = new THREE.MeshStandardMaterial({ map: riverTex, roughness: 0.2, metalness: 0.32 });
+  const waterUniformsList = [];
+  function makeForzaWaterMat(deepHex, shallowHex) {
+    const u = {
+      uTime: { value: 0 },
+      uSunDir: { value: currentSunDir.clone() },
+      uSunColor: { value: new THREE.Color(0xffb86c) },
+      uSkyColor: { value: new THREE.Color(0x9c2f58) },
+      uDeep: { value: new THREE.Color(deepHex) },
+      uShallow: { value: new THREE.Color(shallowHex) },
+    };
+    waterUniformsList.push(u);
+    return new THREE.ShaderMaterial({
+      uniforms: u,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uSkyColor;
+        uniform vec3 uDeep;
+        uniform vec3 uShallow;
+        varying vec3 vWorldPos;
+        void main() {
+          vec2 p = vWorldPos.xz * 0.085;
+          float w1 = sin(p.x * 2.1 + uTime * 1.4) * cos(p.y * 1.7 - uTime * 1.1);
+          float w2 = sin(p.x * 4.3 - p.y * 3.1 + uTime * 2.1) * 0.45;
+          vec3 N = normalize(vec3((w1 + w2) * 0.11, 1.0, (w1 - w2) * 0.11));
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+          vec3 baseCol = mix(uDeep, uShallow, 0.5 + 0.5 * w1);
+          vec3 col = mix(baseCol, uSkyColor, clamp(fresnel * 0.72, 0.0, 0.78));
+          vec3 H = normalize(normalize(uSunDir) + V);
+          float spec = pow(max(dot(N, H), 0.0), 76.0);
+          col += uSunColor * spec * 1.85;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+  }
 
+  const riverMat = makeForzaWaterMat(0x0c3547, 0x16687a);
   const trishuliRiver = new THREE.Mesh(new THREE.PlaneGeometry(760, 480), riverMat);
   trishuliRiver.rotation.x = -Math.PI / 2;
   trishuliRiver.position.set(-540, RIVER_LEVEL_Y, 360);
@@ -1277,14 +1490,9 @@
   sunkoshiRiver.position.set(620, RIVER_LEVEL_Y, 290);
   scene.add(sunkoshiRiver);
 
-  // Shimmering Emerald-Turquoise Phewa Lake right beside Pokhara Lakeside!
-  const phewaMat = new THREE.MeshStandardMaterial({
-    map: riverTex,
-    color: 0x38bdf8,
-    roughness: 0.14,
-    metalness: 0.45,
-  });
-  const phewaLake = new THREE.Mesh(new THREE.PlaneGeometry(520, 420), phewaMat);
+  // Shimmering Emerald-Turquoise Phewa Lake with Golden Sunrise/Sunset Glitter!
+  const phewaMat = makeForzaWaterMat(0x083b54, 0x18899e);
+  const phewaLake = new THREE.Mesh(new THREE.PlaneGeometry(580, 460), phewaMat);
   phewaLake.rotation.x = -Math.PI / 2;
   phewaLake.position.set(-540, PHEWA_LEVEL_Y, 760);
   scene.add(phewaLake);
@@ -1364,12 +1572,12 @@
   }
 
   let loadedAssets = 0;
-  const TOTAL_ASSETS = 36;
+  const TOTAL_ASSETS = 40;
 
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=16`,
+        `${url}?v=17`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1437,10 +1645,28 @@
   contactShadow.position.y = 0.04;
   playerRoot.add(contactShadow);
 
-  const headSpot = new THREE.SpotLight(0xfff5d6, 2.4, 70, Math.PI / 4, 0.55, 1.2);
+  const headSpot = new THREE.SpotLight(0xfff5d6, 2.4, 75, Math.PI / 4, 0.55, 1.2);
   headSpot.position.set(0, 1.5, -1.8);
   headSpot.target.position.set(0, 0.2, -32);
   playerBody.add(headSpot, headSpot.target);
+
+  // Volumetric Translucent Headlight Light-Cones (glow at Sunrise/Sunset/Night!)
+  const headConeMat = new THREE.MeshBasicMaterial({
+    color: 0xfff6dd,
+    transparent: true,
+    opacity: 0.11,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const headCones = [];
+  [-0.58, 0.58].forEach((hx) => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.4, 13.5, 12, 1, true), headConeMat);
+    cone.rotation.x = Math.PI / 2 - 0.06;
+    cone.position.set(hx, 0.85, -8.4);
+    playerBody.add(cone);
+    headCones.push(cone);
+  });
 
   const nitroFlames = [];
   const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
@@ -1684,26 +1910,37 @@
       neonUnderglow.scale.set(0.45, 0.48, 1);
       brakeGlowMesh.position.set(0, 0.78, 1.18);
       brakeGlowMesh.scale.set(0.28, 0.65, 1);
+      headCones[0].position.set(0, 0.92, -7.8);
+      headCones[0].visible = true;
+      headCones[1].visible = false;
     } else if (key === 'sajha_bus') {
       contactShadow.scale.set(1.22, 1.85, 1);
       neonUnderglow.scale.set(1.22, 1.85, 1);
       brakeGlowMesh.position.set(0, 1.10, 4.45);
       brakeGlowMesh.scale.set(1.3, 1.3, 1);
+      headCones[0].position.set(-0.88, 0.96, -10.4); headCones[0].visible = true;
+      headCones[1].position.set(0.88, 0.96, -10.4); headCones[1].visible = true;
     } else if (key === 'tata' || key === 'tipper') {
       contactShadow.scale.set(1.18, 1.48, 1);
       neonUnderglow.scale.set(1.18, 1.48, 1);
       brakeGlowMesh.position.set(0, 0.90, 3.65);
       brakeGlowMesh.scale.set(1.2, 1.0, 1);
+      headCones[0].position.set(-0.88, 1.05, -9.8); headCones[0].visible = true;
+      headCones[1].position.set(0.88, 1.05, -9.8); headCones[1].visible = true;
     } else if (key === 'ktm_taxi') {
       contactShadow.scale.set(0.82, 0.80, 1);
       neonUnderglow.scale.set(0.82, 0.80, 1);
       brakeGlowMesh.position.set(0, 0.72, 1.88);
       brakeGlowMesh.scale.set(0.85, 0.85, 1);
+      headCones[0].position.set(-0.56, 0.72, -8.2); headCones[0].visible = true;
+      headCones[1].position.set(0.56, 0.72, -8.2); headCones[1].visible = true;
     } else {
       contactShadow.scale.set(0.95, 1.0, 1);
       neonUnderglow.scale.set(0.95, 1.0, 1);
       brakeGlowMesh.position.set(0, 0.86, 2.55);
       brakeGlowMesh.scale.set(1.0, 1.0, 1);
+      headCones[0].position.set(-0.62, 0.82, -8.6); headCones[0].visible = true;
+      headCones[1].position.set(0.62, 0.82, -8.6); headCones[1].visible = true;
     }
     const zBack = spec.isBike ? 1.25 : key === 'sajha_bus' ? 4.4 : key === 'tata' || key === 'tipper' ? 3.8 : 2.65;
     flameMat.color.setHex(spec.isEV ? 0x38bdf8 : 0xff6b00);
@@ -1980,6 +2217,7 @@
   }
   const aiTraffic = [];
   const phewaBoats = [];
+  const pokharaParagliders = [];
 
   function spawnAITraffic() {
     const keysList = [
@@ -2035,6 +2273,7 @@
         tata, tipper, scorpio, micro, plaid, cyber,
         fz, pulsar220, bullet, duke390, mt15,
         sajhaBus, ktmTaxi, dioScooter,
+        talBarahiTpl, paragliderTpl, jholungeTpl, festArchTpl,
       ] = await Promise.all([
         loadGLB('assets/newari_house.glb'),
         loadGLB('assets/modern_ktm_building.glb'),
@@ -2072,6 +2311,10 @@
         loadGLB('assets/sajha_bus.glb'),
         loadGLB('assets/ktm_taxi.glb'),
         loadGLB('assets/dio_scooter.glb'),
+        loadGLB('assets/tal_barahi.glb'),
+        loadGLB('assets/paraglider.glb'),
+        loadGLB('assets/jholunge_bridge.glb'),
+        loadGLB('assets/nepal_festival_arch.glb'),
       ]);
 
       playerCharTemplate = charTpl;
@@ -2149,6 +2392,107 @@
       fishtail.scale.set(1.45, 1.55, 1.45);
       fishtail.rotation.y = 0.6;
       scene.add(fishtail);
+
+      // Flanking Snow-Capped Annapurna Himalayan Range catching sunrise/sunset glow!
+      [
+        { x: -340, z: 1020, sx: 1.55, sy: 1.4, rot: 0.35 },
+        { x: -920, z: 860, sx: 1.35, sy: 1.25, rot: 0.95 },
+      ].forEach((pk) => {
+        const peak = fishtailTpl.clone(true);
+        peak.position.set(pk.x, -16, pk.z);
+        peak.scale.set(pk.sx, pk.sy, pk.sx);
+        peak.rotation.y = pk.rot;
+        scene.add(peak);
+      });
+
+      // 4b. Iconic POKHARA TAL BARAHI ISLAND TEMPLE in the heart of shimmering Phewa Lake!
+      const talBarahi = talBarahiTpl.clone(true);
+      talBarahi.position.set(-510, PHEWA_LEVEL_Y - 0.15, 725);
+      talBarahi.scale.set(1.25, 1.25, 1.25);
+      talBarahi.rotation.y = -0.6;
+      scene.add(talBarahi);
+
+      // 4c. 6 Colorful Pokhara Sarangkot Paragliders soaring gently over Phewa Lake & Pumdikot!
+      for (let pg = 0; pg < 6; pg++) {
+        const glider = paragliderTpl.clone(true);
+        const cx = -420 + (pg % 3) * 115;
+        const cz = 630 + Math.floor(pg / 3) * 105;
+        const alt = 42 + (pg % 3) * 14;
+        glider.scale.set(1.35, 1.35, 1.35);
+        scene.add(glider);
+        pokharaParagliders.push({
+          mesh: glider,
+          cx, cz, alt,
+          rad: 34 + (pg % 3) * 16,
+          speed: 0.22 + (pg % 2) * 0.08,
+          phase: pg * 1.15,
+        });
+      }
+
+      // 4d. Pokhara Lakeside Waterfront Promenade Jetties & Warm Glowing Café String Lamps!
+      const jettyMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
+      const cafeLampMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+      const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metallic: 0.6 });
+      for (let i = 0; i < ROAD_SAMPLES; i += 6) {
+        const pf2 = roadFrames[i];
+        if (pf2.region === 'pokhara' && pf2.pos.y < 5.5) {
+          const lp = pf2.pos.clone().addScaledVector(pf2.right, -11.5);
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), lampPoleMat);
+          pole.position.set(lp.x, pf2.pos.y + 2.0, lp.z);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), cafeLampMat);
+          bulb.position.set(lp.x, pf2.pos.y + 4.2, lp.z);
+          scene.add(pole, bulb);
+          if (i % 18 === 0) {
+            const jetty = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 12.0), jettyMat);
+            const jp = pf2.pos.clone().addScaledVector(pf2.right, -17.5);
+            jetty.position.set(jp.x, PHEWA_LEVEL_Y + 0.35, jp.z);
+            jetty.rotation.y = Math.atan2(pf2.right.x, pf2.right.z);
+            scene.add(jetty);
+          }
+        }
+      }
+
+      // 4e. Iconic MUGLIN TRISHULI JHOLUNGE PUL (Nepali Suspension Footbridge with Prayer Flags!)
+      const mChowk = getChowkById('muglin');
+      const mf = roadFrames[Math.floor(mChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
+      const jBridge = jholungeTpl.clone(true);
+      jBridge.position.copy(mf.pos).addScaledVector(mf.right, -44);
+      jBridge.position.y = RIVER_LEVEL_Y + 6.5;
+      jBridge.rotation.y = Math.atan2(mf.tangent.x, mf.tangent.z);
+      scene.add(jBridge);
+
+      // 4f. 3 Illuminated Forza-Style KATHMANDU HORIZON Festival Arches (Koteshwor, Airport, Kalanki!)
+      ['koteshwor', 'airport', 'kalanki'].forEach((cid) => {
+        const ch = getChowkById(cid);
+        const cf = roadFrames[Math.floor(((ch.u + 0.014) % 1) * ROAD_SAMPLES)];
+        const arch = festArchTpl.clone(true);
+        arch.position.set(cf.pos.x, cf.pos.y - 0.1, cf.pos.z);
+        arch.rotation.y = Math.atan2(cf.tangent.x, cf.tangent.z);
+        scene.add(arch);
+      });
+
+      // 4g. Mountain Curve Chevron Signs (>>>) along Sindhuli, Muglin & Pumdikot Hairpins!
+      const chevCanvas = document.createElement('canvas');
+      chevCanvas.width = 128; chevCanvas.height = 128;
+      const cc = chevCanvas.getContext('2d');
+      cc.fillStyle = '#facc15'; cc.fillRect(0, 0, 128, 128);
+      cc.fillStyle = '#0f172a';
+      cc.beginPath(); cc.moveTo(24, 16); cc.lineTo(74, 16); cc.lineTo(106, 64); cc.lineTo(74, 112); cc.lineTo(24, 112); cc.lineTo(56, 64); cc.closePath(); cc.fill();
+      const chevMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(chevCanvas), side: THREE.DoubleSide });
+      const chevGeo = new THREE.PlaneGeometry(1.15, 1.15);
+      const postGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6);
+      for (let i = 0; i < ROAD_SAMPLES; i += 8) {
+        const cf = roadFrames[i];
+        if (cf.region === 'sindhuli' || cf.region === 'muglin' || (cf.region === 'pokhara' && cf.pos.y >= 6.0)) {
+          const cp = cf.pos.clone().addScaledVector(cf.right, -SHOULDER_HALF_W + 0.6);
+          const post = new THREE.Mesh(postGeo, lampPoleMat);
+          post.position.set(cp.x, cf.pos.y + 1.0, cp.z);
+          const board = new THREE.Mesh(chevGeo, chevMat);
+          board.position.set(cp.x, cf.pos.y + 1.9, cp.z);
+          board.rotation.y = Math.atan2(cf.tangent.x, cf.tangent.z) + Math.PI;
+          scene.add(post, board);
+        }
+      }
 
       // 5. Colorful Wooden Pokhara Boats floating gently on Phewa Lake!
       for (let b = 0; b < 12; b++) {
@@ -2402,19 +2746,91 @@
     setTimeout(() => el.remove(), 1180);
   }
 
+  function applyLightingState(zHex, mHex, hHex, fHex, sHex, sInt, aHex, aGndHex, aInt, az, el, stars, cTint) {
+    currentSunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
+    skyUniforms.uZenith.value.set(zHex);
+    skyUniforms.uMid.value.set(mHex);
+    skyUniforms.uHorizon.value.set(hHex);
+    skyUniforms.uSunColor.value.set(sHex);
+    skyUniforms.uCloudTint.value.set(cTint);
+    skyUniforms.uSunDir.value.copy(currentSunDir);
+    skyUniforms.uStarAlpha.value = stars;
+
+    for (const wu of waterUniformsList) {
+      wu.uSunDir.value.copy(currentSunDir);
+      wu.uSunColor.value.set(sHex);
+      wu.uSkyColor.value.set(mHex);
+    }
+
+    scene.fog = new THREE.FogExp2(fHex, isRaining ? 0.003 : el < 0.2 ? 0.00145 : 0.00115);
+    sunLight.color.set(sHex);
+    sunLight.intensity = sInt;
+    ambLight.color.set(aHex);
+    ambLight.groundColor.set(aGndHex);
+    ambLight.intensity = aInt;
+    const isDim = el < 0.22 || stars > 0.4;
+    headSpot.intensity = stars > 0.5 ? 4.6 : isDim ? 2.6 : 0.35;
+    headConeMat.opacity = stars > 0.5 ? 0.14 : isDim ? 0.075 : 0.0;
+  }
+
   function applyTimeOfDay(key) {
-    currentTimeKey = key;
-    const p = TIME_PRESETS[key];
-    scene.background = new THREE.Color(p.sky);
-    scene.fog = new THREE.FogExp2(p.fog, key === 'night' ? 0.0022 : 0.0017);
-    sunLight.color.setHex(p.sunColor);
-    sunLight.intensity = p.sunInt;
-    ambLight.color.setHex(p.ambColor);
-    ambLight.intensity = p.ambInt;
-    headSpot.intensity = key === 'night' ? 4.4 : 2.2;
-    btnTime.textContent = p.label;
-    buildSkyEnvMap(key);
-    document.querySelectorAll('.time-opt').forEach((b) => b.classList.toggle('active', b.dataset.time === key));
+    if (key === 'auto') {
+      autoCycleEnabled = true;
+      currentTimeKey = 'auto';
+      if (btnTime) btnTime.textContent = 'TIME: AUTO CYCLE';
+      document.querySelectorAll('.time-opt').forEach((b) => b.classList.toggle('active', b.dataset.time === 'auto'));
+      if (state === 'playing') showQuip('DYNAMIC SUNRISE ↔ SUNSET CYCLE ON 🌅', '#fbbf24');
+      return;
+    }
+    autoCycleEnabled = false;
+    const resolved = TIME_PRESETS[key] ? key : 'sunset';
+    currentTimeKey = resolved;
+    const p = TIME_PRESETS[resolved];
+    cyclePhase = resolved === 'sunrise' ? 0.0 : resolved === 'day' ? 0.25 : resolved === 'sunset' ? 0.5 : 0.75;
+    applyLightingState(p.zenith, p.mid, p.horizon, p.fog, p.sunColor, p.sunInt, p.ambColor, p.ambGround, p.ambInt, p.sunAz, p.sunEl, p.stars, p.cloudTint);
+    if (btnTime) btnTime.textContent = `TIME: ${p.label}`;
+    buildSkyEnvMap(resolved);
+    document.querySelectorAll('.time-opt').forEach((b) => b.classList.toggle('active', b.dataset.time === resolved));
+  }
+
+  // Smooth real-time Forza Sunrise -> Day -> Golden Sunset -> Starlit Night Cycle!
+  const _cZ = new THREE.Color(), _cM = new THREE.Color(), _cH = new THREE.Color();
+  const _cF = new THREE.Color(), _cS = new THREE.Color(), _cA = new THREE.Color();
+  const _cG = new THREE.Color(), _cC = new THREE.Color();
+  const CYCLE_KEYS = ['sunrise', 'day', 'sunset', 'night'];
+  let lastEnvBucket = -1;
+
+  function stepDynamicSkyCycle(dt) {
+    if (!autoCycleEnabled) return;
+    cyclePhase = (cyclePhase + dt / 150) % 1.0; // Full gorgeous 2.5-minute Himalayan day/night arc!
+    const seg = cyclePhase * 4.0;
+    const i0 = Math.floor(seg) % 4;
+    const i1 = (i0 + 1) % 4;
+    const t = seg - Math.floor(seg);
+    const s = t * t * (3 - 2 * t);
+    const p0 = TIME_PRESETS[CYCLE_KEYS[i0]];
+    const p1 = TIME_PRESETS[CYCLE_KEYS[i1]];
+
+    _cZ.setHex(p0.zenith).lerp(new THREE.Color(p1.zenith), s);
+    _cM.setHex(p0.mid).lerp(new THREE.Color(p1.mid), s);
+    _cH.setHex(p0.horizon).lerp(new THREE.Color(p1.horizon), s);
+    _cF.setHex(p0.fog).lerp(new THREE.Color(p1.fog), s);
+    _cS.setHex(p0.sunColor).lerp(new THREE.Color(p1.sunColor), s);
+    _cA.setHex(p0.ambColor).lerp(new THREE.Color(p1.ambColor), s);
+    _cG.setHex(p0.ambGround).lerp(new THREE.Color(p1.ambGround), s);
+    _cC.setHex(p0.cloudTint).lerp(new THREE.Color(p1.cloudTint), s);
+
+    const sunInt = p0.sunInt + (p1.sunInt - p0.sunInt) * s;
+    const ambInt = p0.ambInt + (p1.ambInt - p0.ambInt) * s;
+    const sunAz = p0.sunAz + (p1.sunAz - p0.sunAz) * s;
+    const sunEl = p0.sunEl + (p1.sunEl - p0.sunEl) * s;
+    const stars = p0.stars + (p1.stars - p0.stars) * s;
+
+    applyLightingState(_cZ, _cM, _cH, _cF, _cS, sunInt, _cA, _cG, ambInt, sunAz, sunEl, stars, _cC);
+    if (i0 !== lastEnvBucket) {
+      lastEnvBucket = i0;
+      buildSkyEnvMap(CYCLE_KEYS[i0]);
+    }
   }
 
   function teleportToRegion(regionKey) {
@@ -2666,7 +3082,7 @@
       btnCam.textContent = CAM_MODES[camIndex];
     }
     if (k === 't') {
-      const order = ['sunset', 'night', 'dawn'];
+      const order = ['sunrise', 'day', 'sunset', 'night', 'auto'];
       applyTimeOfDay(order[(order.indexOf(currentTimeKey) + 1) % order.length]);
     }
     if (k === 'r') toggleWeather();
@@ -3022,7 +3438,7 @@
     btnCam.textContent = CAM_MODES[camIndex];
   });
   btnTime.addEventListener('click', () => {
-    const order = ['sunset', 'night', 'dawn'];
+    const order = ['sunrise', 'day', 'sunset', 'night', 'auto'];
     applyTimeOfDay(order[(order.indexOf(currentTimeKey) + 1) % order.length]);
   });
   btnMute.addEventListener('click', () => {
@@ -3568,6 +3984,22 @@
     }
 
     roadTime += dt;
+    skyDome.position.copy(camera.position);
+    skyUniforms.uTime.value = roadTime;
+    for (const wu of waterUniformsList) wu.uTime.value = roadTime;
+    stepDynamicSkyCycle(dt);
+
+    // Gently soar Pokhara Sarangkot Paragliders above Phewa Lake!
+    for (const pg of pokharaParagliders) {
+      const ang = roadTime * pg.speed + pg.phase;
+      pg.mesh.position.set(
+        pg.cx + Math.cos(ang) * pg.rad,
+        pg.alt + Math.sin(roadTime * 0.6 + pg.phase) * 2.5,
+        pg.cz + Math.sin(ang) * pg.rad
+      );
+      pg.mesh.rotation.y = -ang;
+      pg.mesh.rotation.z = 0.14;
+    }
 
     // Animate Tihar Floating Sky Lanterns when enabled!
     if (isTiharMode) {
@@ -4516,7 +4948,11 @@
       camera.lookAt(_lookTarget);
     }
 
-    sunLight.position.set(playerPos.x + 65, playerPos.y + 85, playerPos.z - 100);
+    sunLight.position.set(
+      playerPos.x + currentSunDir.x * 135,
+      playerPos.y + Math.max(25, currentSunDir.y * 135),
+      playerPos.z + currentSunDir.z * 135
+    );
     sunLight.target.position.copy(playerPos);
 
     // === HUD Updates ===

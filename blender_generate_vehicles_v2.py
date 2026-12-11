@@ -217,6 +217,27 @@ def add_side_mirrors(y_pos, z_pos, half_w, m_body, m_dark, m_glass):
         add_box(f"MirrorGlass_{side}", (0.14, 0.02, 0.08), (side * (half_w + 0.15), y_pos - 0.08, z_pos + 0.03), m_glass, bevel=0.0)
 
 
+def add_forza_details(front_y, rear_y, plate_z, roof_z, roof_y, m_chrome, m_dark, has_exhaust=True, has_wipers=True, wiper_y=0.95, wiper_z=0.96, has_antenna=True):
+    """Add authentic Forza Horizon finishing touches: Nepali red license plates, twin chrome exhaust tips, wipers, roof shark-fin antenna."""
+    m_plate_red = make_mat("NepalPlateRed", (0.78, 0.07, 0.09), roughness=0.25, metallic=0.15)
+    m_plate_txt = make_mat("NepalPlateWhite", (0.95, 0.96, 0.98), roughness=0.2, emission=(0.95, 0.96, 0.98), emission_strength=0.4)
+    # Front & Rear Authentic Nepali Embossed License Plates (BA 99 PA)
+    for tag, py, sy in [("FrontPlate", front_y, 0.012), ("RearPlate", rear_y, -0.012)]:
+        add_box(tag, (0.44, 0.024, 0.13), (0, py, plate_z), m_plate_red, bevel=0.005, segs=1)
+        add_box(f"{tag}_Text", (0.34, 0.012, 0.06), (0, py + sy, plate_z), m_plate_txt, bevel=0.0)
+    # Twin Chrome Sports Exhaust Tips
+    if has_exhaust:
+        for side in (-1, 1):
+            add_cyl(f"ExhaustTip_{side}", 0.055, 0.22, (side * 0.56, rear_y - 0.04, 0.28), m_chrome, rot=(math.pi / 2, 0, 0), verts=12)
+    # Windshield Wiper Blades
+    if has_wipers:
+        for wx in (-0.34, 0.34):
+            add_box(f"Wiper_{wx}", (0.52, 0.02, 0.022), (wx, wiper_y, wiper_z), m_dark, rot=(0, 0, 0.16), bevel=0.004, segs=1)
+    # Aerodynamic Roof Shark-Fin Antenna
+    if has_antenna:
+        add_box("SharkFinAntenna", (0.045, 0.18, 0.09), (0, roof_y, roof_z + 0.045), m_dark, rot=(-0.28, 0, 0), bevel=0.01, segs=1)
+
+
 def count_tris():
     total = 0
     for obj in bpy.data.objects:
@@ -290,6 +311,11 @@ def build_tesla_plaid():
         add_box(f"DoorHandleR_{side}", (0.04, 0.16, 0.03), (side * 0.96, -0.55, 0.82), m_trim, bevel=0.005)
 
     add_side_mirrors(0.68, 0.94, 0.88, m_paint, m_trim, m_glass)
+    add_forza_details(2.47, -2.46, 0.44, 1.41, -0.78, m_chrome, m_trim, has_exhaust=False, wiper_y=0.98, wiper_z=0.96)
+    # Sculpted Front Fog LEDs & Hood Power Crease
+    add_box("HoodPowerDome", (0.86, 1.25, 0.05), (0, 1.62, 0.88), m_paint, rot=(0.12, 0, 0), bevel=0.03, segs=2, smooth=True)
+    for side in (-1, 1):
+        add_box(f"FogLED_{side}", (0.22, 0.08, 0.045), (side * 0.72, 2.45, 0.38), m_head, bevel=0.01)
 
     # Sharp Matrix LED Headlights & Wrap-around Taillights
     for side in (-1, 1):
@@ -341,8 +367,10 @@ def build_tesla_cybertruck():
     add_box("HeadlightBar", (2.04, 0.08, 0.07), (0, 2.86, 1.10), m_head, bevel=0.01)
     add_box("TaillightBar", (2.04, 0.08, 0.08), (0, -2.84, 1.24), m_tail, bevel=0.01)
 
-    # Triangular side mirrors
+    # Triangular side mirrors + Nepali License Plates & Iconic Single Cyber Wiper
     add_side_mirrors(0.95, 1.30, 0.98, m_trim, m_trim, m_glass)
+    add_forza_details(2.88, -2.86, 0.62, 1.88, -0.35, m_chrome, m_trim, has_exhaust=False, has_wipers=False, has_antenna=False)
+    add_box("CyberMegaWiper", (0.04, 1.25, 0.03), (-0.78, 1.02, 1.56), m_trim, rot=(-0.36, 0, -0.06), bevel=0.005, segs=1)
 
     # Massive 35-inch All-Terrain Wheels + Trapezoidal Fender Flares
     for (wx, wy, nm) in [(-1.04, 1.78, "WheelFL"), (1.04, 1.78, "WheelFR"), (-1.04, -1.78, "WheelRL"), (1.04, -1.78, "WheelRR")]:
@@ -403,6 +431,9 @@ def build_scorpio_suv():
     add_cyl("SpareCover", 0.26, 0.24, (0, -2.33, 1.02), m_paint, rot=(math.pi / 2, 0, 0), verts=16)
 
     add_side_mirrors(0.75, 1.28, 0.88, m_paint, m_cladding, m_glass)
+    add_forza_details(2.30, -2.28, 0.56, 1.92, -1.65, m_chrome, m_cladding, has_exhaust=True, wiper_y=1.08, wiper_z=1.24)
+    for side in (-1, 1):
+        add_cyl(f"FogLamp_{side}", 0.07, 0.06, (side * 0.72, 2.34, 0.56), m_head, rot=(math.pi / 2, 0, 0), verts=12)
 
     for (wx, wy, nm) in [(-0.92, 1.38, "WheelFL"), (0.92, 1.38, "WheelFR"), (-0.92, -1.35, "WheelRL"), (0.92, -1.35, "WheelRR")]:
         add_detailed_wheel(nm, wx, wy, 0.42, 0.42, 0.28, m_tire, m_rim, m_chrome, None, spokes=6)
@@ -451,6 +482,7 @@ def build_hiace_micro():
         add_box(f"Taillight_{side}", (0.18, 0.10, 0.44), (side * 0.80, -2.45, 0.95), m_tail, bevel=0.02)
 
     add_side_mirrors(2.05, 1.38, 0.90, m_bumper, m_bumper, m_glass)
+    add_forza_details(2.55, -2.49, 0.52, 2.12, -1.85, m_chrome, m_bumper, has_exhaust=True, wiper_y=2.30, wiper_z=1.35)
 
     for (wx, wy, nm) in [(-0.88, 1.45, "WheelFL"), (0.88, 1.45, "WheelFR"), (-0.88, -1.42, "WheelRL"), (0.88, -1.42, "WheelRR")]:
         add_detailed_wheel(nm, wx, wy, 0.36, 0.36, 0.24, m_tire, m_rim, m_chrome, None, spokes=5)
@@ -516,6 +548,7 @@ def build_tata_truck():
         add_box(f"Taillight_{side}", (0.34, 0.10, 0.14), (side * 0.88, -3.58, 0.82), m_tail, bevel=0.015)
 
     add_side_mirrors(1.92, 2.15, 1.15, m_chassis, m_chrome, m_glass)
+    add_forza_details(3.52, -3.60, 0.76, 2.78, 1.10, m_chrome, m_chassis, has_exhaust=False, wiper_y=2.26, wiper_z=1.80, has_antenna=False)
 
     # Single Front Wheels + Dual Rear Heavy Wheels
     add_detailed_wheel("WheelFL", -1.08, 2.38, 0.52, 0.52, 0.34, m_tire, m_rim, m_chrome, None, spokes=6)
@@ -566,6 +599,7 @@ def build_tipper_truck():
         add_box(f"Taillight_{side}", (0.36, 0.10, 0.14), (side * 0.88, -3.32, 0.84), m_tail, bevel=0.015)
 
     add_side_mirrors(2.82, 2.18, 1.20, m_chassis, m_chrome, m_glass)
+    add_forza_details(3.36, -3.34, 0.76, 2.82, 1.60, m_chrome, m_chassis, has_exhaust=False, wiper_y=3.16, wiper_z=1.82, has_antenna=False)
 
     add_detailed_wheel("WheelFL", -1.10, 2.25, 0.54, 0.54, 0.36, m_tire, m_rim, m_chrome, None, spokes=6)
     add_detailed_wheel("WheelFR", 1.10, 2.25, 0.54, 0.54, 0.36, m_tire, m_rim, m_chrome, None, spokes=6)
@@ -618,6 +652,7 @@ def build_sajha_bus():
         add_box(f"Taillight_{side}", (0.24, 0.10, 0.56), (side * 0.98, -4.38, 1.06), m_tail, bevel=0.02)
 
     add_side_mirrors(4.28, 2.38, 1.22, m_trim, m_chrome, m_glass)
+    add_forza_details(4.46, -4.44, 0.62, 3.12, -3.6, m_chrome, m_trim, has_exhaust=True, wiper_y=4.38, wiper_z=1.36, has_antenna=False)
 
     # Front Steer Wheels + Heavy Dual Rear Wheels
     add_detailed_wheel("WheelFL", -1.14, 2.55, 0.48, 0.48, 0.32, m_tire, m_rim, m_chrome, None, spokes=6)
@@ -670,6 +705,7 @@ def build_ktm_taxi():
         add_box(f"Taillight_{side}", (0.24, 0.10, 0.20), (side * 0.62, -1.82, 0.72), m_tail, bevel=0.02)
 
     add_side_mirrors(0.62, 0.96, 0.74, m_black, m_trim, m_glass)
+    add_forza_details(1.92, -1.88, 0.42, 1.46, -0.95, m_chrome, m_trim, has_exhaust=True, wiper_y=0.92, wiper_z=0.92)
 
     for (wx, wy, nm) in [(-0.76, 1.16, "WheelFL"), (0.76, 1.16, "WheelFR"), (-0.76, -1.16, "WheelRL"), (0.76, -1.16, "WheelRR")]:
         add_detailed_wheel(nm, wx, wy, 0.30, 0.30, 0.20, m_tire, m_rim, m_chrome, None, spokes=4)

@@ -60,6 +60,8 @@
   const tuneNitroBtn = document.getElementById('tune-nitro');
   const tuneGripBtn = document.getElementById('tune-grip');
   const tuneNeonBtn = document.getElementById('tune-neon');
+  const btnMore = document.getElementById('btn-more');
+  const hudMoreMenu = document.getElementById('hud-more-menu');
   const questTitleEl = document.getElementById('quest-title');
   const questDescEl = document.getElementById('quest-desc');
   const questRewardEl = document.getElementById('quest-reward');
@@ -1367,7 +1369,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=15`,
+        `${url}?v=16`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1629,7 +1631,7 @@
       'TeslaUltraRed', 'TeslaCrimsonMetallic', 'StainlessSteel', 'BrushedSteel',
       'ScorpioObsidian', 'ScorpioPearlWhite', 'HiacePearl', 'HiaceWhite',
       'TataOrangeRed', 'TataCrimson', 'TipperYellow', 'SajhaGreen',
-      'TaxiWhite', 'DioMatteCyan', 'BikeTank',
+      'TaxiWhite', 'DioMatteCyan', 'BikeTank', 'HelmetShell',
     ];
     mesh.traverse((obj) => {
       if (obj.isMesh && obj.material && paintMats.includes(obj.material.name)) {
@@ -1823,6 +1825,14 @@
         best = { source: 'ai', idx: i, key: ai.key, pos: ai.mesh.position.clone(), heading: ai.mesh.rotation.y, paint: null };
       }
     }
+    for (let i = 0; i < innerCityAI.length; i++) {
+      const ci = innerCityAI[i];
+      const d = pos.distanceTo(ci.mesh.position);
+      if (d < bestD) {
+        bestD = d;
+        best = { source: 'city', idx: i, key: ci.key, pos: ci.mesh.position.clone(), heading: ci.mesh.rotation.y, paint: null };
+      }
+    }
     return best;
   }
 
@@ -1888,13 +1898,13 @@
       tachometer.classList.add('hidden');
       crosshairEl.classList.remove('hidden');
       if (btnExitEnter) btnExitEnter.textContent = 'ENTER';
-      if (btnFire) btnFire.classList.remove('hidden');
       if (mSteerRow) mSteerRow.classList.add('hidden');
       if (onfootStick) onfootStick.classList.remove('hidden');
+      document.body.classList.add('onfoot-mode');
       if (mobileSpeedEl) mobileSpeedEl.textContent = '0';
       showQuip('ON FOOT — [F] ENTER ANY CAR · DRAG TO LOOK AROUND', '#fde047');
     } else {
-      // On Foot -> Enter nearest parked or AI vehicle!
+      // On Foot -> Enter nearest parked, highway AI, or inner-city AI vehicle!
       const near = findNearbyVehicle(playerPos, 7.5);
       if (!near) {
         showQuip('WALK CLOSER TO ANY VEHICLE TO ENTER', '#fca5a5');
@@ -1904,11 +1914,17 @@
         const pv = parkedVehicles.splice(near.idx, 1)[0];
         scene.remove(pv.mesh);
       } else if (near.source === 'ai') {
-        // Jack the AI vehicle & relocate the AI slot far away!
         const ai = aiTraffic[near.idx];
         ai.u = (ai.u + 0.35) % 1;
         ai.knockX = 0; ai.knockZ = 0; ai.stunTimer = 0;
         wantedLevel = Math.min(5, wantedLevel + 1);
+        wantedDecayTimer = 22;
+        updateWantedHUD();
+      } else if (near.source === 'city') {
+        const ci = innerCityAI[near.idx];
+        ci.t = (ci.t + 0.45) % 0.92 + 0.04;
+        wantedLevel = Math.min(5, wantedLevel + 1);
+        wantedDecayTimer = 22;
         updateWantedHUD();
       }
 
@@ -1928,9 +1944,9 @@
       crosshairEl.classList.add('hidden');
       interactPromptEl.classList.add('hidden');
       if (btnExitEnter) btnExitEnter.textContent = 'EXIT';
-      if (btnFire) btnFire.classList.add('hidden');
       if (mSteerRow) mSteerRow.classList.remove('hidden');
       if (onfootStick) onfootStick.classList.add('hidden');
+      document.body.classList.remove('onfoot-mode');
       joySteer = 0; joyThrottle = 0;
       showQuip(`BOARDED ${CAR_SPECS[near.key].name.toUpperCase()}`, '#4ade80');
     }
@@ -2608,8 +2624,14 @@
     crosshairEl.classList.add('hidden');
     interactPromptEl.classList.add('hidden');
     if (btnExitEnter) btnExitEnter.textContent = 'EXIT';
-    if (btnFire) btnFire.classList.add('hidden');
-    if (joyLabelEl) joyLabelEl.textContent = 'STEER';
+    if (mSteerRow) mSteerRow.classList.remove('hidden');
+    if (onfootStick) onfootStick.classList.add('hidden');
+    document.body.classList.remove('onfoot-mode');
+    joySteer = 0; joyThrottle = 0;
+    if (isWorldMapOpen) closeWorldMap();
+    if (isPhotoMode) togglePhotoMode();
+    if (activePathao) cancelPathaoRide(true);
+    if (hudMoreMenu) hudMoreMenu.classList.add('hidden');
     isFalling = false;
     hideMarisOverlay();
     bankSkillChain();
@@ -2757,6 +2779,20 @@
   bindHold('m-rev', 'brake');
   bindHold('m-drift', 'drift');
   bindHold('m-nitro', 'nitro');
+  bindHold('m-sprint', 'nitro');
+
+  // Collapsible "⋮ MORE" HUD Menu (keeps Desktop & Mobile ultra-clean while keeping every feature 1 tap away!)
+  if (btnMore && hudMoreMenu) {
+    btnMore.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hudMoreMenu.classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!hudMoreMenu.classList.contains('hidden') && !hudMoreMenu.contains(e.target) && e.target !== btnMore) {
+        hudMoreMenu.classList.add('hidden');
+      }
+    });
+  }
 
   // Mobile Touch Mode Toggle (NO auto-gas — vehicle only moves when player presses GAS/NITRO!)
   const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 950);
@@ -2914,6 +2950,13 @@
 
   // Inner-City Boulevard AI Traffic + Active Police Patrol Chase Vehicle
   const innerCityAI = [];
+  function collectWheels(mesh) {
+    const w = [];
+    mesh.traverse((o) => {
+      if (o.isMesh && (o.name.includes('_Tire') || o.name.includes('_Rim') || o.name.includes('_Hub'))) w.push(o);
+    });
+    return w;
+  }
   function spawnInnerCityTraffic() {
     const cityKeys = ['ktm_taxi', 'dio_scooter', 'micro', 'scorpio'];
     extraRoads.forEach((road, rIdx) => {
@@ -2922,11 +2965,12 @@
       if (!tpl || !road.frames.length) return;
       const mesh = tpl.clone(true);
       scene.add(mesh);
-      innerCityAI.push({ road, t: 0.15 + rIdx * 0.2, dir: 1, mesh, key: k, radius: CAR_SPECS[k].radius });
+      innerCityAI.push({ road, t: 0.15 + rIdx * 0.2, dir: 1, mesh, wheels: collectWheels(mesh), key: k, radius: CAR_SPECS[k].radius });
     });
   }
 
   let policePatrol = null;
+  let wantedDecayTimer = 22;
   function initPoliceChasePatrol() {
     const tpl = vehicleTemplates.scorpio;
     if (!tpl) return;
@@ -2939,7 +2983,7 @@
     mesh.add(redL, blueL);
     mesh.visible = false;
     scene.add(mesh);
-    policePatrol = { mesh, pos: new THREE.Vector3(), heading: 0, redL, blueL, active: false };
+    policePatrol = { mesh, wheels: collectWheels(mesh), pos: new THREE.Vector3(), heading: 0, redL, blueL, active: false };
   }
 
   document.querySelectorAll('.car-card').forEach((card) => {
@@ -3423,12 +3467,26 @@
       mmCtx.strokeStyle = '#000'; mmCtx.lineWidth = 1.2; mmCtx.stroke();
     }
 
-    // Nearby Traffic Blips
+    // Nearby Traffic Blips (Highway + Inner-City Boulevards + Active Police Patrol SUV!)
     for (const ai of aiTraffic) {
       const [ax, ay] = toRadar(ai.mesh.position.x, ai.mesh.position.z);
       if (ax < -6 || ax > W + 6 || ay < -6 || ay > H + 6) continue;
       mmCtx.fillStyle = '#cbd5e1';
       mmCtx.beginPath(); mmCtx.arc(ax, ay, 2.2, 0, Math.PI * 2); mmCtx.fill();
+    }
+    for (const ci of innerCityAI) {
+      const [ax, ay] = toRadar(ci.mesh.position.x, ci.mesh.position.z);
+      if (ax < -6 || ax > W + 6 || ay < -6 || ay > H + 6) continue;
+      mmCtx.fillStyle = '#cbd5e1';
+      mmCtx.beginPath(); mmCtx.arc(ax, ay, 2.2, 0, Math.PI * 2); mmCtx.fill();
+    }
+    if (policePatrol && policePatrol.active) {
+      const [px2, py2] = toRadar(policePatrol.pos.x, policePatrol.pos.z);
+      const clX = Math.max(8, Math.min(W - 8, px2));
+      const clY = Math.max(8, Math.min(H - 8, py2));
+      mmCtx.fillStyle = Math.floor(roadTime * 10) % 2 === 0 ? '#3b82f6' : '#ef4444';
+      mmCtx.beginPath(); mmCtx.arc(clX, clY, 4.5, 0, Math.PI * 2); mmCtx.fill();
+      mmCtx.strokeStyle = '#fff'; mmCtx.lineWidth = 1.2; mmCtx.stroke();
     }
 
     // Flashing Red/Blue Police Blips when Wanted!
@@ -3520,11 +3578,13 @@
       }
     }
 
-    // Animate Inner-City Boulevard AI Cruisers (Kathmandu cross-city traffic!)
+    // Animate Inner-City Boulevard AI Cruisers (wheels spin + physical collision with player!)
     for (const ci of innerCityAI) {
       const nF = ci.road.frames.length;
       if (nF < 2) continue;
-      ci.t += ci.dir * 0.045 * dt;
+      const dC = Math.hypot(ci.mesh.position.x - playerPos.x, ci.mesh.position.z - playerPos.z);
+      const slowC = state === 'playing' && dC < 10 ? 0.2 : 1.0;
+      ci.t += ci.dir * 0.045 * slowC * dt;
       if (ci.t >= 0.96) { ci.t = 0.96; ci.dir = -1; }
       else if (ci.t <= 0.04) { ci.t = 0.04; ci.dir = 1; }
       const idx = Math.floor(ci.t * (nF - 1));
@@ -3533,31 +3593,62 @@
       ci.mesh.position.copy(cf.pos).addScaledVector(cf.right, lat);
       ci.mesh.position.y = cf.pos.y + ci.road.yBias;
       ci.mesh.rotation.y = Math.atan2(cf.tangent.x * ci.dir, cf.tangent.z * ci.dir) + Math.PI;
+      for (const w of ci.wheels) w.rotation.x -= 12 * slowC * dt;
+      if (state === 'playing' && playerMode === 'driving') {
+        const minC = (CAR_SPECS[selectedVehicle]?.radius || 1.5) + ci.radius;
+        if (dC < minC && dC > 0.02) {
+          const nx = (playerPos.x - ci.mesh.position.x) / dC;
+          const nz = (playerPos.z - ci.mesh.position.z) / dC;
+          playerPos.x += nx * (minC - dC + 0.25);
+          playerPos.z += nz * (minC - dC + 0.25);
+          forwardVel *= 0.6;
+          shakeTimer = Math.max(shakeTimer, 0.14);
+        }
+      }
     }
 
-    // Active Nepal Police Patrol Chase SUV when Wanted!
+    // Active Nepal Police Patrol Chase SUV (grounded, respects buildings, spins wheels, Wanted decay!)
     if (policePatrol && state === 'playing') {
       if (wantedLevel > 0) {
+        wantedDecayTimer -= dt;
+        if (wantedDecayTimer <= 0) {
+          wantedLevel = Math.max(0, wantedLevel - 1);
+          wantedDecayTimer = 22;
+          updateWantedHUD();
+          if (wantedLevel === 0) showQuip('WANTED LEVEL CLEARED! 🚔', '#4ade80');
+        }
         if (!policePatrol.active) {
           policePatrol.active = true;
           policePatrol.mesh.visible = true;
-          policePatrol.pos.copy(playerPos).add(new THREE.Vector3(-Math.sin(heading) * -36, 0, -Math.cos(heading) * -36));
+          policePatrol.pos.copy(playerPos).add(new THREE.Vector3(Math.sin(heading) * 32, 0, Math.cos(heading) * 32));
         }
         const toPx = playerPos.x - policePatrol.pos.x;
         const toPz = playerPos.z - policePatrol.pos.z;
         const dP = Math.hypot(toPx, toPz);
-        if (dP > 9) {
-          const chaseSpd = Math.min(34, 18 + wantedLevel * 3.5);
-          policePatrol.pos.x += (toPx / dP) * chaseSpd * dt;
-          policePatrol.pos.z += (toPz / dP) * chaseSpd * dt;
-          policePatrol.pos.y = playerPos.y;
+        let pSpd = 0;
+        if (dP > 7.5) {
+          pSpd = Math.min(34, 18 + wantedLevel * 3.5);
+          policePatrol.pos.x += (toPx / dP) * pSpd * dt;
+          policePatrol.pos.z += (toPz / dP) * pSpd * dt;
+          resolveObstacles(policePatrol.pos, 1.75, false);
+          // Ground cleanly to nearest road frame or valley floor (never flies over cliffs!)
+          const pIdx = findNearestRoadIndex(policePatrol.pos.x, policePatrol.pos.z);
+          const pf = roadFrames[pIdx];
+          const inKtmP = Math.hypot(policePatrol.pos.x, policePatrol.pos.z - 20) < 310;
+          policePatrol.pos.y = inKtmP ? 0.46 : pf.pos.y + 0.05;
           policePatrol.heading = Math.atan2(-toPx, -toPz);
+        } else if (dP > 0.1 && playerMode === 'driving') {
+          // Physical bumper nudge when police SUV catches you
+          playerPos.x += (toPx / dP) * 0.25;
+          playerPos.z += (toPz / dP) * 0.25;
+          shakeTimer = Math.max(shakeTimer, 0.12);
         }
         if (dP > 130) {
           policePatrol.pos.copy(playerPos).add(new THREE.Vector3(Math.sin(heading) * 34, 0, Math.cos(heading) * 34));
         }
         policePatrol.mesh.position.copy(policePatrol.pos);
         policePatrol.mesh.rotation.y = policePatrol.heading;
+        for (const w of policePatrol.wheels) w.rotation.x -= (pSpd / 0.42) * dt;
         const flash = Math.floor(roadTime * 10) % 2 === 0;
         policePatrol.redL.visible = flash;
         policePatrol.blueL.visible = !flash;
@@ -3605,9 +3696,16 @@
       if (ai.hitCooldown > 0) ai.hitCooldown -= dt;
       if (ai.stunTimer > 0) ai.stunTimer = Math.max(0, ai.stunTimer - dt);
 
-      // AI slows dramatically while stunned from a crash, OR brakes politely if player is directly ahead!
-      const dToPlayerAhead = Math.hypot(ai.mesh.position.x - playerPos.x, ai.mesh.position.z - playerPos.z);
-      const speedMult = ai.stunTimer > 0 ? 0.18 : (state === 'playing' && dToPlayerAhead < 14 && Math.abs(forwardVel) < 4 ? 0.22 : 1.0);
+      // Lane-aware AI braking: only slow if player is directly AHEAD in the SAME lane!
+      const dxA = playerPos.x - ai.mesh.position.x;
+      const dzA = playerPos.z - ai.mesh.position.z;
+      const dToPlayerAhead = Math.hypot(dxA, dzA);
+      const aiFwdX = -Math.sin(ai.mesh.rotation.y);
+      const aiFwdZ = -Math.cos(ai.mesh.rotation.y);
+      const aheadDot = dToPlayerAhead > 0.1 ? (dxA * aiFwdX + dzA * aiFwdZ) / dToPlayerAhead : 0;
+      const latSep = Math.abs(dxA * aiFwdZ - dzA * aiFwdX);
+      const playerBlockingLane = state === 'playing' && dToPlayerAhead < 14 && aheadDot > 0.65 && latSep < 2.8 && Math.abs(forwardVel) < 4;
+      const speedMult = ai.stunTimer > 0 ? 0.18 : (playerBlockingLane ? 0.18 : 1.0);
       ai.u = (ai.u + ai.speedU * speedMult * dt + 1) % 1;
 
       // Integrate knockback physics (damped spring back to lane — only when clear of player!)
@@ -3882,16 +3980,22 @@
       return;
     }
 
-    // === GTA ON-FOOT WALKING, SHOOTING & VEHICLE-BOARDING MODE ===
+    // === GTA ON-FOOT WALKING (Camera-Relative 360° Strafing!), SHOOTING & VEHICLE-BOARDING ===
     if (playerMode === 'onfoot') {
-      const turnInput = Math.abs(joySteer) > 0.05 ? joySteer : ((keys.right ? 1 : 0) - (keys.left ? 1 : 0));
-      const moveInput = Math.abs(joyThrottle) > 0.1 ? joyThrottle : ((keys.gas ? 1 : 0) - (keys.brake ? 1 : 0));
+      const strafeInput = Math.abs(joySteer) > 0.06 ? joySteer : ((keys.right ? 1 : 0) - (keys.left ? 1 : 0));
+      const moveInput = Math.abs(joyThrottle) > 0.08 ? joyThrottle : ((keys.gas ? 1 : 0) - (keys.brake ? 1 : 0));
       const isSprint = keys.nitro;
 
-      heading -= turnInput * 2.5 * dt;
-      const walkSpeed = (isSprint ? 11.5 : 6.8) * moveInput;
+      const baseSpd = isSprint ? 11.2 : 6.6;
+      const mag = Math.min(1, Math.hypot(strafeInput, moveInput));
+      const walkSpeed = baseSpd * mag;
       _fwd.set(-Math.sin(heading), 0, -Math.cos(heading));
-      playerPos.addScaledVector(_fwd, walkSpeed * dt);
+      _right.set(Math.cos(heading), 0, -Math.sin(heading));
+      if (mag > 0.05) {
+        const invM = 1 / Math.max(1, Math.hypot(strafeInput, moveInput));
+        playerPos.addScaledVector(_fwd, moveInput * invM * baseSpd * dt);
+        playerPos.addScaledVector(_right, strafeInput * invM * baseSpd * dt);
+      }
       resolveObstacles(playerPos, 0.55, false);
 
       // Keep smooth ground height on any road or valley floor

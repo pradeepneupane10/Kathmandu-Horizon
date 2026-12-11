@@ -375,6 +375,69 @@ body.maris-active #canvas-mount {
   color: #bbf7d0;
   background: rgba(20, 83, 45, 0.52);
 }
+.hud-btn.more-btn {
+  padding: 5px 10px;
+  font-size: 13px;
+  line-height: 1;
+}
+.hud-right { position: relative; }
+.hud-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 42;
+  width: 168px;
+  background: rgba(8, 12, 22, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+.more-item {
+  width: 100%;
+  text-align: left;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  color: #f8fafc;
+  padding: 7px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.more-item:hover { background: rgba(51, 65, 85, 0.85); border-color: rgba(255, 255, 255, 0.28); }
+.more-item.active { background: rgba(225, 29, 72, 0.42); border-color: var(--accent); color: #fff; }
+
+/* Clean Driving vs On-Foot Mobile Controls Swap */
+body.onfoot-mode .drive-only { display: none !important; }
+body.onfoot-mode .onfoot-only { display: flex !important; }
+body.onfoot-mode .mobile-speed-box { display: none !important; }
+
+.asp-onfoot-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.asp-fire-btn {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f43f5e, #be123c);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 22px rgba(244, 63, 94, 0.65);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+.asp-fire-btn:active { transform: scale(0.92); filter: brightness(1.15); }
 
 /* Pathao Ride Banner & Photo Mode Bar */
 .pathao-pill {
@@ -635,13 +698,8 @@ body.mobile-mode .gps-nav-dist { font-size: 8px; }
   #tachometer,
   .quest-card,
   .tach-hints,
-  .status-pills-row,
-  #btn-weather,
-  #btn-mute,
-  #btn-touch-toggle,
-  #btn-tihar,
-  #btn-photo,
-  #btn-radio { display: none !important; }
+  .status-pills-row { display: none !important; }
+  .pathao-pill { top: auto; bottom: 96px; padding: 5px 10px; max-width: 86vw; }
   .tune-row { gap: 4px; }
   .tune-btn { font-size: 8px; padding: 4px 7px; }
   .nepal-plate { display: none; }

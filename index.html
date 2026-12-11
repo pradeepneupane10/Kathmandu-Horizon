@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>KATHMANDU HORIZON — Asphalt Nepal Edition</title>
-  <link rel="stylesheet" href="style.css?v=15" />
+  <link rel="stylesheet" href="style.css?v=16" />
 </head>
 <body>
   <div id="viewport">
@@ -89,15 +89,18 @@
         <div class="hud-tools">
           <button id="btn-map" class="hud-btn map-btn" title="Open GPS Map (Tab)">MAP</button>
           <button id="btn-pathao" class="hud-btn pathao-btn" title="Pathao Ride Mission (G)">PATHAO</button>
-          <button id="btn-tihar" class="hud-btn" title="Tihar Lights & Lanterns (L)">TIHAR</button>
-          <button id="btn-photo" class="hud-btn" title="Photo Mode (P)">PHOTO</button>
-          <button id="btn-radio" class="hud-btn" title="Nepali Radio">RADIO</button>
           <button id="btn-garage-hud" class="hud-btn" title="Garage (V)">GARAGE</button>
           <button id="btn-cam" class="hud-btn" title="Camera (C)">CHASE</button>
-          <button id="btn-time" class="hud-btn" title="Time (T)">SUNSET</button>
-          <button id="btn-weather" class="hud-btn" title="Weather (R)">CLEAR</button>
-          <button id="btn-touch-toggle" class="hud-btn" title="Toggle Mobile Controls">MOBILE</button>
-          <button id="btn-mute" class="hud-btn" title="Audio (M)">SFX</button>
+          <button id="btn-more" class="hud-btn more-btn" title="More Options (Time, Tihar, Photo, Radio, Weather, SFX)">⋮</button>
+        </div>
+        <div id="hud-more-menu" class="hud-more-menu hidden">
+          <button id="btn-time" class="more-item" title="Time (T)">TIME: SUNSET</button>
+          <button id="btn-weather" class="more-item" title="Weather (R)">WEATHER: CLEAR</button>
+          <button id="btn-tihar" class="more-item" title="Tihar Lights & Lanterns (L)">TIHAR LIGHTS</button>
+          <button id="btn-photo" class="more-item" title="Photo Mode (P)">PHOTO MODE</button>
+          <button id="btn-radio" class="more-item" title="Nepali Radio">NEPALI RADIO</button>
+          <button id="btn-mute" class="more-item" title="Audio (M)">AUDIO: SFX</button>
+          <button id="btn-touch-toggle" class="more-item" title="Toggle Mobile Controls">MOBILE HUD</button>
         </div>
         <div class="status-pills-row">
           <span id="wanted-stars" class="wanted-stars hidden">★</span>
@@ -218,16 +221,19 @@
         <span class="mobile-speed-unit">KM/H</span>
       </div>
 
-      <!-- Bottom-Right: Clean Brake + Gas + Nitro + On-Foot Fire -->
+      <!-- Bottom-Right: Clean Driving Pedals (Driving) OR Fire + Sprint (On-Foot!) -->
       <div class="asp-right-cluster">
-        <div class="asp-top-actions">
-          <button id="m-fire" class="asp-mini-btn danger hidden" aria-label="Fire Weapon">FIRE</button>
+        <div class="asp-top-actions drive-only">
           <button id="m-drift" class="asp-mini-btn" aria-label="Drift">DRIFT</button>
           <button id="m-nitro" class="asp-nitro-btn" aria-label="Nitro">⚡ NITRO</button>
         </div>
-        <div class="asp-action-row">
+        <div class="asp-action-row drive-only">
           <button id="m-rev" class="asp-rev-btn" aria-label="Brake or Reverse">BRK</button>
           <button id="m-gas" class="asp-gas-btn" aria-label="Accelerate">GAS</button>
+        </div>
+        <div class="asp-onfoot-actions onfoot-only hidden">
+          <button id="m-sprint" class="asp-mini-btn" aria-label="Sprint">RUN</button>
+          <button id="m-fire" class="asp-fire-btn" aria-label="Fire Weapon">FIRE</button>
         </div>
       </div>
     </div>
@@ -374,7 +380,7 @@
 
   <script src="three.min.js"></script>
   <script src="GLTFLoader.js"></script>
-  <script src="audio.js?v=15"></script>
-  <script src="game.js?v=15"></script>
+  <script src="audio.js?v=16"></script>
+  <script src="game.js?v=16"></script>
 </body>
 </html>

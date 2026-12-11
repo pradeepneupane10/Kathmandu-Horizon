@@ -1577,7 +1577,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=17`,
+        `${url}?v=18`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -1881,13 +1881,22 @@
       const dSq = dx * dx + dz * dz;
       if (dSq < minD * minD && dSq > 0.0001) {
         const d = Math.sqrt(dSq);
+        const nx = dx / d;
+        const nz = dz / d;
         const push = minD - d + 0.08;
-        pos.x += (dx / d) * push;
-        pos.z += (dz / d) * push;
-        if (isDriving && Math.abs(forwardVel) > 6) {
-          forwardVel *= 0.45;
-          shakeTimer = Math.max(shakeTimer, 0.16);
-          window.horizonAudio.playCrash();
+        pos.x += nx * push;
+        pos.z += nz * push;
+        if (isDriving) {
+          const hitSpd = Math.abs(forwardVel);
+          if (CAR_SPECS[selectedVehicle]?.isBike && !isBikeCrashed && hitSpd >= 10.0) {
+            triggerBikeFall(nx, nz, hitSpd, 'BUILDING IMPACT');
+            return;
+          }
+          if (hitSpd > 5) {
+            forwardVel *= 0.42;
+            shakeTimer = Math.max(shakeTimer, 0.16);
+            window.horizonAudio.playCrash();
+          }
         }
       }
     }
@@ -2712,7 +2721,7 @@
   let suspVel = 0;
   let nearestIdx = 0;
 
-  // River Fall Animation State!
+  // River Fall & Realistic Bike Crash / Rider Ejection State!
   let isFalling = false;
   let fallTimer = 0;
   let splashed = false;
@@ -2720,6 +2729,127 @@
   const fallVel = new THREE.Vector3();
   const fallSpin = new THREE.Vector3();
   const fallCamPos = new THREE.Vector3();
+
+  let isBikeCrashed = false;
+  let bikeCrashTimer = 0;
+  let bikeCrashDuration = 2.3;
+  let bikeCrashRoll = 0;
+  let bikeCrashTargetRoll = 1.42;
+  let bikeCrashYawVel = 0;
+  let bikeCrashFatal = false;
+  let bikeCrashGroundY = 0.46;
+  const bikeCrashVel = new THREE.Vector3();
+  const riderCrashPos = new THREE.Vector3();
+  const riderCrashVel = new THREE.Vector3();
+  const riderCrashRot = new THREE.Euler();
+  const riderCrashSpin = new THREE.Vector3();
+
+  function triggerBikeFall(nx, nz, impactSpeedMs, causeLabel = 'COLLISION') {
+    if (isBikeCrashed || isFalling || playerMode !== 'driving') return;
+    isBikeCrashed = true;
+    bikeCrashTimer = 0;
+    bikeCrashGroundY = playerPos.y;
+    const dmg = Math.min(48, Math.round(12 + impactSpeedMs * 1.15));
+    playerHP = Math.max(0, playerHP - dmg);
+    updateWantedHUD();
+    bikeCrashFatal = playerHP <= 0;
+    bikeCrashDuration = bikeCrashFatal ? 2.9 : 2.25;
+
+    // Hide seated rider on bike so the sliding bike is EMPTY (zero ghost rider!)
+    if (activeVehicleMesh) setBikeRiderVisible(activeVehicleMesh, false);
+    cockpitGroup.visible = false;
+    if (activeVehicleMesh) activeVehicleMesh.visible = true;
+    breakSkillChain();
+    window.horizonAudio.playCrash();
+
+    const fwdX = -Math.sin(heading);
+    const fwdZ = -Math.cos(heading);
+    const sideDir = (nx * Math.cos(heading) - nz * Math.sin(heading)) >= 0 ? 1 : -1;
+    bikeCrashRoll = bodyRoll;
+    bikeCrashTargetRoll = sideDir * 1.44; // Bike tips 82° onto its side!
+    bikeCrashYawVel = -sideDir * (1.8 + Math.min(3.5, impactSpeedMs * 0.14));
+
+    // Bike skids forward & slightly sideways along the asphalt
+    const slideSpd = Math.min(20, Math.max(6, impactSpeedMs * 0.62));
+    bikeCrashVel.set(fwdX * slideSpd * 0.65 + nx * 4.5, 0, fwdZ * slideSpd * 0.65 + nz * 4.5);
+
+    // Eject sculpted Nepali Hero Rider into a realistic airborne tumble!
+    if (playerCharGroup) {
+      playerCharGroup.visible = true;
+      riderCrashPos.set(playerPos.x, playerPos.y + 1.05, playerPos.z);
+      const ejectSpd = Math.min(24, Math.max(8, impactSpeedMs * 0.82));
+      riderCrashVel.set(
+        fwdX * ejectSpd * 0.85 + nx * 3.8 + (Math.random() - 0.5) * 2.0,
+        4.2 + Math.min(5.2, impactSpeedMs * 0.22),
+        fwdZ * ejectSpd * 0.85 + nz * 3.8 + (Math.random() - 0.5) * 2.0
+      );
+      riderCrashRot.set(0.2, heading, 0);
+      riderCrashSpin.set(5.5 + Math.random() * 3.5, (Math.random() - 0.5) * 4.0, sideDir * (4.5 + Math.random() * 3.0));
+      playerCharGroup.position.copy(riderCrashPos);
+      playerCharGroup.rotation.copy(riderCrashRot);
+    }
+
+    // Burst of impact sparks at crash site
+    for (let sp = 0; sp < 16; sp++) {
+      const pm = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 5, 5),
+        new THREE.MeshBasicMaterial({ color: sp % 2 === 0 ? 0xfbbf24 : 0xf97316, transparent: true, opacity: 0.95 })
+      );
+      pm.position.set(playerPos.x, playerPos.y + 0.6, playerPos.z);
+      scene.add(pm);
+      particles.push({
+        mesh: pm,
+        vx: (Math.random() - 0.5) * 14,
+        vy: 2.5 + Math.random() * 7.5,
+        vz: (Math.random() - 0.5) * 14,
+        grav: -16,
+        life: 0.48,
+      });
+    }
+
+    forwardVel = 0;
+    lateralVel = 0;
+    shakeTimer = 0.38;
+
+    if (bikeCrashFatal) {
+      showMarisOverlay(`मरिस् · ${causeLabel}`);
+    } else {
+      showQuip(`BIKE WIPEOUT! -${dmg} HP · RECOVERING...`, '#fb7185');
+    }
+  }
+
+  function recoverFromBikeFall() {
+    isBikeCrashed = false;
+    bikeCrashTimer = 0;
+    if (playerCharGroup) {
+      playerCharGroup.visible = false;
+      playerCharGroup.rotation.set(0, 0, 0);
+      if (playerCharLimbs.legL) playerCharLimbs.legL.rotation.set(0, 0, 0);
+      if (playerCharLimbs.legR) playerCharLimbs.legR.rotation.set(0, 0, 0);
+      if (playerCharLimbs.armL) playerCharLimbs.armL.rotation.set(0, 0, 0);
+      if (playerCharLimbs.armR) playerCharLimbs.armR.rotation.set(0, 0, 0);
+    }
+    if (activeVehicleMesh) setBikeRiderVisible(activeVehicleMesh, true);
+    playerBody.rotation.set(0, 0, 0);
+    forwardVel = 0;
+    lateralVel = 0;
+    bodyRoll = 0;
+    bodyPitch = 0;
+    wheeliePitch = 0;
+    if (bikeCrashFatal) {
+      bikeCrashFatal = false;
+      playerHP = 100;
+      updateWantedHUD();
+      hideMarisOverlay();
+      const f = roadFrames[nearestIdx];
+      playerPos.copy(f.pos).addScaledVector(f.right, -3.5);
+      playerPos.y = f.pos.y + 0.05;
+      heading = Math.atan2(-f.tangent.x, -f.tangent.z);
+      showQuip('BACK ON THE BIKE — RIDE SAFE! 🏍️', '#4ade80');
+    } else {
+      showQuip('BIKE BACK UP — KEEP RIDING! 🏍️', '#4ade80');
+    }
+  }
 
   let nitro = 100;
   let currentGear = 1;
@@ -2836,6 +2966,7 @@
   function teleportToRegion(regionKey) {
     spawnRegion = regionKey;
     isFalling = false;
+    if (isBikeCrashed) recoverFromBikeFall();
     splashed = false;
     hideMarisOverlay();
 
@@ -3046,6 +3177,7 @@
     joySteer = 0; joyThrottle = 0;
     if (isWorldMapOpen) closeWorldMap();
     if (isPhotoMode) togglePhotoMode();
+    if (isBikeCrashed) recoverFromBikeFall();
     if (activePathao) cancelPathaoRide(true);
     if (hudMoreMenu) hudMoreMenu.classList.add('hidden');
     isFalling = false;
@@ -4026,15 +4158,20 @@
       ci.mesh.position.y = cf.pos.y + ci.road.yBias;
       ci.mesh.rotation.y = Math.atan2(cf.tangent.x * ci.dir, cf.tangent.z * ci.dir) + Math.PI;
       for (const w of ci.wheels) w.rotation.x -= 12 * slowC * dt;
-      if (state === 'playing' && playerMode === 'driving') {
+      if (state === 'playing' && playerMode === 'driving' && !isBikeCrashed) {
         const minC = (CAR_SPECS[selectedVehicle]?.radius || 1.5) + ci.radius;
         if (dC < minC && dC > 0.02) {
           const nx = (playerPos.x - ci.mesh.position.x) / dC;
           const nz = (playerPos.z - ci.mesh.position.z) / dC;
           playerPos.x += nx * (minC - dC + 0.25);
           playerPos.z += nz * (minC - dC + 0.25);
-          forwardVel *= 0.6;
-          shakeTimer = Math.max(shakeTimer, 0.14);
+          if (CAR_SPECS[selectedVehicle]?.isBike && Math.abs(forwardVel) >= 10.5) {
+            triggerBikeFall(nx, nz, Math.abs(forwardVel), 'CITY TRAFFIC CRASH');
+          } else {
+            forwardVel *= 0.6;
+            shakeTimer = Math.max(shakeTimer, 0.14);
+            window.horizonAudio.playCrash();
+          }
         }
       }
     }
@@ -4069,11 +4206,17 @@
           const inKtmP = Math.hypot(policePatrol.pos.x, policePatrol.pos.z - 20) < 310;
           policePatrol.pos.y = inKtmP ? 0.46 : pf.pos.y + 0.05;
           policePatrol.heading = Math.atan2(-toPx, -toPz);
-        } else if (dP > 0.1 && playerMode === 'driving') {
-          // Physical bumper nudge when police SUV catches you
-          playerPos.x += (toPx / dP) * 0.25;
-          playerPos.z += (toPz / dP) * 0.25;
-          shakeTimer = Math.max(shakeTimer, 0.12);
+        } else if (dP > 0.1 && playerMode === 'driving' && !isBikeCrashed) {
+          // Physical bumper nudge (or bike wipeout if rammed hard by Police SUV!)
+          const nx = toPx / dP;
+          const nz = toPz / dP;
+          playerPos.x += nx * 0.35;
+          playerPos.z += nz * 0.35;
+          if (CAR_SPECS[selectedVehicle]?.isBike && Math.abs(forwardVel) >= 10.0) {
+            triggerBikeFall(nx, nz, Math.abs(forwardVel) + 4, 'POLICE RAMMED YOUR BIKE');
+          } else {
+            shakeTimer = Math.max(shakeTimer, 0.12);
+          }
         }
         if (dP > 130) {
           policePatrol.pos.copy(playerPos).add(new THREE.Vector3(Math.sin(heading) * 34, 0, Math.cos(heading) * 34));
@@ -4485,6 +4628,92 @@
       return;
     }
 
+    // === REALISTIC BIKE CRASH / RIDER EJECTION ANIMATION STATE ===
+    if (isBikeCrashed) {
+      bikeCrashTimer += dt;
+
+      // 1. Empty motorcycle tips onto its side & skids across asphalt throwing sparks!
+      const slideDamp = Math.exp(-2.5 * dt);
+      bikeCrashVel.multiplyScalar(slideDamp);
+      playerPos.x += bikeCrashVel.x * dt;
+      playerPos.z += bikeCrashVel.z * dt;
+      playerPos.y = bikeCrashGroundY + 0.05;
+      heading += bikeCrashYawVel * dt;
+      bikeCrashYawVel *= Math.exp(-3.2 * dt);
+      bikeCrashRoll += (bikeCrashTargetRoll - bikeCrashRoll) * (1 - Math.exp(-8.5 * dt));
+
+      playerRoot.position.copy(playerPos);
+      playerRoot.rotation.set(0, heading, 0);
+      playerBody.position.y = 0.18;
+      playerBody.rotation.set(0, 0, bikeCrashRoll);
+
+      // Emit asphalt slide sparks while bike is still skidding fast
+      const bikeSpd = Math.hypot(bikeCrashVel.x, bikeCrashVel.z);
+      if (bikeSpd > 2.8 && Math.random() < 0.6) {
+        const spm = new THREE.Mesh(
+          new THREE.SphereGeometry(0.1, 4, 4),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.9 })
+        );
+        spm.position.set(playerPos.x, playerPos.y + 0.25, playerPos.z);
+        scene.add(spm);
+        particles.push({
+          mesh: spm,
+          vx: -bikeCrashVel.x * 0.4 + (Math.random() - 0.5) * 4,
+          vy: 1.5 + Math.random() * 3.5,
+          vz: -bikeCrashVel.z * 0.4 + (Math.random() - 0.5) * 4,
+          grav: -15,
+          life: 0.3,
+        });
+      }
+
+      // 2. Ejected Nepali Hero Rider tumbles through the air, bounces & skids on the road!
+      if (playerCharGroup) {
+        riderCrashVel.y -= 18.5 * dt;
+        riderCrashPos.addScaledVector(riderCrashVel, dt);
+        const floorY = bikeCrashGroundY + 0.24;
+        if (riderCrashPos.y <= floorY) {
+          riderCrashPos.y = floorY;
+          if (riderCrashVel.y < -2.4) {
+            riderCrashVel.y = -riderCrashVel.y * 0.34;
+            riderCrashSpin.multiplyScalar(0.55);
+          } else {
+            riderCrashVel.y = 0;
+          }
+          riderCrashVel.x *= Math.exp(-3.8 * dt);
+          riderCrashVel.z *= Math.exp(-3.8 * dt);
+          riderCrashSpin.multiplyScalar(Math.exp(-4.2 * dt));
+        }
+        riderCrashRot.x += riderCrashSpin.x * dt;
+        riderCrashRot.y += riderCrashSpin.y * dt;
+        riderCrashRot.z += riderCrashSpin.z * dt;
+        playerCharGroup.position.copy(riderCrashPos);
+        playerCharGroup.rotation.copy(riderCrashRot);
+
+        // Ragdoll flailing limbs during fall
+        const flail = Math.sin(bikeCrashTimer * 14) * Math.max(0, 1 - bikeCrashTimer / 1.4);
+        if (playerCharLimbs.legL) playerCharLimbs.legL.rotation.x = flail * 0.85;
+        if (playerCharLimbs.legR) playerCharLimbs.legR.rotation.x = -flail * 0.85;
+        if (playerCharLimbs.armL) playerCharLimbs.armL.rotation.x = -1.2 + flail * 0.9;
+        if (playerCharLimbs.armR) playerCharLimbs.armR.rotation.x = -1.2 - flail * 0.9;
+      }
+
+      // 3. Cinematic crash camera framing both the tumbling rider and sliding bike
+      const midX = (playerPos.x + riderCrashPos.x) * 0.5;
+      const midZ = (playerPos.z + riderCrashPos.z) * 0.5;
+      _camTarget.set(midX + Math.sin(heading + 0.5) * 7.8, bikeCrashGroundY + 3.6, midZ + Math.cos(heading + 0.5) * 7.8);
+      camera.position.lerp(_camTarget, 1 - Math.exp(-5.5 * dt));
+      camera.lookAt(midX, bikeCrashGroundY + 0.9, midZ);
+
+      window.horizonAudio.updateEngine(0.12, false, false, CAR_SPECS[selectedVehicle].audioType);
+      if (mobileSpeedEl) mobileSpeedEl.textContent = '0';
+      if (bikeCrashTimer >= bikeCrashDuration) {
+        recoverFromBikeFall();
+      }
+      try { drawMiniMap(); } catch (_) {}
+      renderer.render(scene, camera);
+      return;
+    }
+
     // === RIVER FALL ANIMATION STATE ===
     if (isFalling) {
       fallTimer += dt;
@@ -4681,6 +4910,11 @@
       const maxBound = SHOULDER_HALF_W - spec.radius * 0.65;
       if (updatedOffset > maxBound) {
         playerPos.addScaledVector(frame.right, maxBound - updatedOffset);
+        if (spec.isBike && !isBikeCrashed && Math.abs(forwardVel) >= 16.0) {
+          triggerBikeFall(-frame.right.x, -frame.right.z, Math.abs(forwardVel), 'CLIFF WALL WIPEOUT');
+          renderer.render(scene, camera);
+          return;
+        }
         forwardVel *= 0.88;
         lateralVel = Math.min(0, lateralVel * -0.25);
         shakeTimer = Math.max(shakeTimer, 0.12);
@@ -4769,6 +5003,10 @@
 
           window.horizonAudio.playCrash();
           breakSkillChain();
+          if (spec.isBike && !isBikeCrashed && impactSpeed >= 11.0) {
+            triggerBikeFall(nx, nz, impactSpeed, `HIT ${CAR_SPECS[ai.key].name.toUpperCase()}`);
+            break;
+          }
         }
       }
     }
@@ -4793,6 +5031,10 @@
         const pVz = _fwd.z * forwardVel + _right.z * lateralVel;
         const closing = pVx * nx + pVz * nz;
         if (closing < 0) {
+          if (spec.isBike && !isBikeCrashed && Math.abs(closing) >= 10.5) {
+            triggerBikeFall(nx, nz, Math.abs(closing), `HIT PARKED ${CAR_SPECS[pv.key].name.toUpperCase()}`);
+            break;
+          }
           const bounce = -closing * 1.25;
           const nvx = pVx + nx * bounce;
           const nvz = pVz + nz * bounce;

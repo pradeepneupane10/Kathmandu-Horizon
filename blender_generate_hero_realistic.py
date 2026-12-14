@@ -3,7 +3,6 @@ import bmesh
 import math
 import os
 import traceback
-from mathutils import Vector, Matrix
 
 OUT_DIR = r"C:\Users\om prakash\.gemini\antigravity\scratch\kathmandu-chaos\assets"
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -19,7 +18,7 @@ def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_mat(name, color, roughness=0.45, metallic=0.0, subsurface=0.0, coat=0.0, emission=None, emission_strength=0.0):
+def make_mat(name, color, roughness=0.45, metallic=0.0, subsurface=0.0, coat=0.0):
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
@@ -31,19 +30,10 @@ def make_mat(name, color, roughness=0.45, metallic=0.0, subsurface=0.0, coat=0.0
             bsdf.inputs["Subsurface Weight"].default_value = subsurface
         if coat > 0 and "Coat Weight" in bsdf.inputs:
             bsdf.inputs["Coat Weight"].default_value = coat
-        if emission is not None and emission_strength > 0:
-            if "Emission Color" in bsdf.inputs:
-                bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
-            if "Emission Strength" in bsdf.inputs:
-                bsdf.inputs["Emission Strength"].default_value = emission_strength
     return mat
 
 
-def make_loft(name, rings, mat, parent=None, cap_start=True, cap_end=True, subsurf=1, segs=20):
-    """
-    Build a smooth organic anatomical mesh by lofting elliptical/sculpted cross-section rings.
-    Each ring is (cx, cy, cz, rx, ry, rot_x, crease_fn_or_None).
-    """
+def make_loft(name, rings, mat, parent=None, cap_start=True, cap_end=True, subsurf=1, segs=22):
     mesh = bpy.data.meshes.new(name)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
@@ -62,7 +52,6 @@ def make_loft(name, rings, mat, parent=None, cap_start=True, cap_end=True, subsu
             ly = math.sin(ang) * ry
             if shape_fn is not None:
                 lx, ly = shape_fn(ang, lx, ly)
-            # Rotate local (ly, 0) by rot_x around X axis
             wy = cy + ly * cos_r
             wz = cz + ly * sin_r
             verts.append(bm.verts.new((cx + lx, wy, wz)))
@@ -141,260 +130,282 @@ def add_cyl(name, radius, depth, loc, mat, parent=None, rot=(0, 0, 0), verts=14)
     return obj
 
 
-def build_realistic_nepali_hero():
+def build_realistic_nepali_hero_v2():
     clear_scene()
 
-    # === Rich Photorealistic PBR Materials ===
-    m_skin = make_mat("NepaliSkin", (0.58, 0.37, 0.25), roughness=0.44, subsurface=0.22)
-    m_lips = make_mat("NaturalLips", (0.46, 0.23, 0.19), roughness=0.38, subsurface=0.18)
-    m_stubble = make_mat("BeardStubble", (0.12, 0.08, 0.06), roughness=0.82)
-    m_hair = make_mat("NepaliHair", (0.04, 0.035, 0.035), roughness=0.48, coat=0.15)
-    m_sclera = make_mat("EyeWhite", (0.94, 0.93, 0.91), roughness=0.08, coat=0.6)
-    m_iris = make_mat("EyeIrisBrown", (0.09, 0.05, 0.03), roughness=0.05, coat=0.9)
-    m_jacket = make_mat("LeatherStreetJacket", (0.10, 0.11, 0.13), roughness=0.36, metallic=0.08, coat=0.2)
-    m_jacket_trim = make_mat("JacketRibbing", (0.06, 0.07, 0.08), roughness=0.72)
-    m_tee = make_mat("InnerTee", (0.82, 0.83, 0.85), roughness=0.78)
-    m_dhaka = make_mat("DhakaCrimsonScarf", (0.68, 0.09, 0.14), roughness=0.68)
-    m_dhaka_gold = make_mat("DhakaGoldWeave", (0.88, 0.66, 0.14), roughness=0.55, metallic=0.25)
-    m_jeans = make_mat("IndigoDenim", (0.10, 0.15, 0.24), roughness=0.82)
-    m_belt = make_mat("BeltLeather", (0.18, 0.10, 0.06), roughness=0.42)
-    m_brass = make_mat("BrushedBrass", (0.82, 0.65, 0.28), roughness=0.22, metallic=0.92)
-    m_boot = make_mat("HimalayanBoot", (0.14, 0.09, 0.06), roughness=0.48)
-    m_sole = make_mat("BootSole", (0.05, 0.05, 0.055), roughness=0.88)
-    m_gun = make_mat("GunmetalSteel", (0.14, 0.15, 0.17), roughness=0.26, metallic=0.88)
-    m_grip = make_mat("PistolGrip", (0.06, 0.06, 0.07), roughness=0.78)
+    # === Authentic Realistic PBR Materials ===
+    m_skin = make_mat("NepaliSkin", (0.50, 0.31, 0.20), roughness=0.46, subsurface=0.24)
+    m_lips = make_mat("NaturalLips", (0.42, 0.20, 0.17), roughness=0.40, subsurface=0.16)
+    m_stubble = make_mat("BeardStubble", (0.09, 0.06, 0.05), roughness=0.84)
+    m_hair = make_mat("NepaliHair", (0.035, 0.03, 0.03), roughness=0.46, coat=0.14)
+    m_sclera = make_mat("EyeWhite", (0.93, 0.92, 0.90), roughness=0.08, coat=0.6)
+    m_iris = make_mat("EyeIris", (0.07, 0.04, 0.025), roughness=0.05, coat=0.9)
+
+    # Rich layered streetwear palette (looks sharp & lifelike from 3rd-person camera!)
+    m_jacket = make_mat("TacticalBikerLeather", (0.09, 0.10, 0.12), roughness=0.38, metallic=0.06, coat=0.16)
+    m_jacket_seam = make_mat("JacketPanelDark", (0.05, 0.055, 0.068), roughness=0.58)
+    m_tee = make_mat("InnerHenley", (0.78, 0.80, 0.82), roughness=0.80)
+    m_dhaka = make_mat("DhakaScarfRed", (0.72, 0.08, 0.14), roughness=0.66)
+    m_dhaka_gold = make_mat("DhakaGoldTrim", (0.90, 0.68, 0.14), roughness=0.48, metallic=0.30)
+    m_pack = make_mat("SlingPackCanvas", (0.14, 0.16, 0.15), roughness=0.76)
+    m_jeans = make_mat("TacticalDenim", (0.10, 0.14, 0.21), roughness=0.84)
+    m_jeans_pocket = make_mat("DenimDetail", (0.07, 0.10, 0.16), roughness=0.86)
+    m_belt = make_mat("BeltLeather", (0.15, 0.08, 0.05), roughness=0.40)
+    m_brass = make_mat("BrushedBrass", (0.84, 0.66, 0.28), roughness=0.22, metallic=0.92)
+    m_boot = make_mat("CombatBootLeather", (0.12, 0.075, 0.05), roughness=0.44)
+    m_sole = make_mat("BootLugSole", (0.04, 0.04, 0.045), roughness=0.88)
+    m_gun = make_mat("GunmetalSlide", (0.12, 0.13, 0.15), roughness=0.25, metallic=0.90)
+    m_grip = make_mat("PistolGrip", (0.05, 0.05, 0.06), roughness=0.78)
 
     # =========================================================================
-    # 1. SCULPTED ANATOMICAL TORSO + LAYERED KATHMANDU STREET JACKET
+    # 1. ATHLETIC ANATOMICAL TORSO + NATURAL TRAPEZIUS SHOULDERS + BIKER JACKET
     # =========================================================================
-    def torso_shape(ang, lx, ly):
-        # Natural chest contour (+Y front) & shoulder blade spine dip (-Y back)
-        if math.sin(ang) > 0:
-            ly *= 1.0 + 0.08 * math.cos(2 * ang)  # pectoral definition
-        else:
-            ly *= 1.0 - 0.08 * math.exp(-((ang + math.pi / 2) ** 2) * 3.0)  # spine groove
-        return lx, ly
-
-    # Pelvis & Waist (inside jeans waistband)
-    pelvis_rings = [
-        (0, 0.00, 0.84, 0.155, 0.105, 0.0, None),
-        (0, 0.00, 0.90, 0.172, 0.118, 0.0, None),
-        (0, 0.01, 0.96, 0.168, 0.114, 0.0, None),
-        (0, 0.01, 1.00, 0.158, 0.108, 0.0, None),
-    ]
-    make_loft("PelvisDenim", pelvis_rings, m_jeans, subsurf=1, segs=18)
-
-    # Inner fitted tee visible down center chest
-    tee_rings = [
-        (0, 0.01, 0.98, 0.152, 0.104, 0.0, torso_shape),
-        (0, 0.02, 1.12, 0.160, 0.112, 0.0, torso_shape),
-        (0, 0.025, 1.28, 0.185, 0.125, 0.0, torso_shape),
-        (0, 0.015, 1.43, 0.205, 0.115, 0.0, torso_shape),
-        (0, 0.005, 1.50, 0.088, 0.078, 0.0, None),
-    ]
-    make_loft("InnerChestTee", tee_rings, m_tee, subsurf=1, segs=18)
-
-    # Sculpted Open Leather Bomber Jacket (Left & Right halves + Back + Collar + Pockets)
-    def jacket_shape(ang, lx, ly):
-        # Slightly open V-front seam at ang ~ pi/2 (+Y)
-        s = math.sin(ang)
-        if s > 0.72:
-            ly *= 0.91
-        return torso_shape(ang, lx, ly)
-
-    jacket_rings = [
-        (0, 0.005, 0.97, 0.168, 0.118, 0.0, jacket_shape),
-        (0, 0.012, 1.06, 0.172, 0.122, 0.0, jacket_shape),
-        (0, 0.020, 1.20, 0.192, 0.132, 0.0, jacket_shape),
-        (0, 0.022, 1.34, 0.218, 0.138, 0.0, jacket_shape),
-        (0, 0.012, 1.46, 0.232, 0.126, 0.0, jacket_shape),
-        (0, 0.004, 1.51, 0.112, 0.095, 0.0, None),
-    ]
-    make_loft("StreetJacketTorso", jacket_rings, m_jacket, subsurf=1, segs=22)
-
-    # Jacket Collar + Brass Zipper Strips + Chest Pockets + Belt + Dhaka Collar Scarf
-    collar_rings = [
-        (0, 0.002, 1.48, 0.105, 0.092),
-        (0, -0.004, 1.55, 0.098, 0.088),
-        (0, -0.008, 1.57, 0.092, 0.082),
-    ]
-    make_loft("JacketCollar", collar_rings, m_jacket_trim, subsurf=1, segs=18)
-    make_loft("DhakaScarf", [
-        (0, 0.010, 1.47, 0.088, 0.082),
-        (0, 0.015, 1.52, 0.085, 0.079),
-    ], m_dhaka, subsurf=1, segs=16)
-    make_loft("DhakaScarfTrim", [
-        (0, 0.014, 1.485, 0.090, 0.084),
-        (0, 0.016, 1.500, 0.089, 0.083),
-    ], m_dhaka_gold, subsurf=0, segs=16)
-
-    for side in (-1, 1):
-        # Vertical brass zipper rail along front jacket opening
-        add_box(f"ZipperRail_{side}", (0.012, 0.014, 0.44), (side * 0.042, 0.122, 1.21), m_brass, rot=(-0.05, 0, 0), bevel=0.003, segs=1)
-        # Sculpted chest pocket + flap
-        add_box(f"ChestPocket_{side}", (0.072, 0.018, 0.082), (side * 0.115, 0.125, 1.30), m_jacket, rot=(-0.06, 0, -side * 0.25), bevel=0.006, segs=1)
-        add_box(f"PocketFlap_{side}", (0.076, 0.022, 0.022), (side * 0.115, 0.128, 1.335), m_jacket_trim, rot=(-0.06, 0, -side * 0.25), bevel=0.004, segs=1)
-        # Shoulder epaulette seam
-        add_box(f"ShoulderSeam_{side}", (0.11, 0.036, 0.014), (side * 0.165, 0.005, 1.485), m_jacket_trim, rot=(0, side * 0.22, 0), bevel=0.004, segs=1)
-
-    # Leather Belt + Brass Buckle + Tactical Holster Pouch
-    make_loft("LeatherBelt", [
-        (0, 0.008, 0.945, 0.174, 0.120),
-        (0, 0.008, 0.985, 0.174, 0.120),
-    ], m_belt, subsurf=0, segs=20)
-    add_box("BeltBuckle", (0.056, 0.024, 0.048), (0, 0.122, 0.965), m_brass, bevel=0.005, segs=1)
-    add_box("SidePouch", (0.042, 0.095, 0.11), (-0.185, 0.01, 0.93), m_belt, bevel=0.01, segs=1)
-
-    # =========================================================================
-    # 2. REALISTIC ANATOMICAL NECK, HEAD, FACIAL FEATURES & STYLED NEPALI HAIR
-    # =========================================================================
-    neck_rings = [
-        (0, 0.005, 1.48, 0.066, 0.064),
-        (0, 0.010, 1.54, 0.056, 0.056),
-        (0, 0.014, 1.60, 0.055, 0.058),
-    ]
-    make_loft("AnatomicalNeck", neck_rings, m_skin, subsurf=1, segs=16)
-
-    # Sculpted Human Head with Jawline, Cheekbones, Brow Ridge & Cranium
-    def head_shape(ang, lx, ly):
-        # Slightly narrower chin/jaw at front (+Y), fuller cranium at back (-Y)
+    def athletic_torso(ang, lx, ly):
         s = math.sin(ang)
         if s > 0:
-            lx *= 0.94
+            # Pectoral fullness on chest (+Y)
+            ly *= 1.0 + 0.07 * math.cos(2.0 * ang)
+        else:
+            # Natural spine valley & shoulder blade contour on back (-Y)
+            ly *= 1.0 - 0.09 * math.exp(-((ang + math.pi / 2.0) ** 2) * 3.5)
         return lx, ly
 
-    head_rings = [
-        (0, 0.026, 1.590, 0.032, 0.036, 0.0, head_shape),  # Chin tip
-        (0, 0.024, 1.615, 0.056, 0.068, 0.0, head_shape),  # Lower jaw
-        (0, 0.018, 1.650, 0.072, 0.088, 0.0, head_shape),  # Mouth / mid jaw
-        (0, 0.014, 1.685, 0.078, 0.095, 0.0, head_shape),  # Cheekbones
-        (0, 0.010, 1.718, 0.077, 0.096, 0.0, head_shape),  # Eyes / Brow
-        (0, 0.004, 1.755, 0.078, 0.097, 0.0, None),        # Forehead
-        (0, -0.004, 1.792, 0.066, 0.084, 0.0, None),       # Upper cranium
-        (0, -0.008, 1.812, 0.032, 0.042, 0.0, None),       # Crown
+    # Muscular Pelvis & Hips (natural glute fullness on -Y back!)
+    def pelvis_shape(ang, lx, ly):
+        if math.sin(ang) < 0:
+            ly *= 1.12  # realistic glutes
+        return lx, ly
+
+    pelvis_rings = [
+        (0, -0.005, 0.83, 0.175, 0.118, 0.0, pelvis_shape),
+        (0, -0.004, 0.90, 0.186, 0.126, 0.0, pelvis_shape),
+        (0, 0.004, 0.97, 0.174, 0.118, 0.0, None),
+        (0, 0.008, 1.02, 0.166, 0.114, 0.0, None),
     ]
-    make_loft("RealisticHead", head_rings, m_skin, subsurf=2, segs=20)
+    make_loft("PelvisJeans", pelvis_rings, m_jeans, subsurf=1, segs=22)
 
-    # Sculpted Nose (Bridge + Tip + Nostrils)
-    add_box("NoseBridge", (0.018, 0.026, 0.044), (0, 0.106, 1.688), m_skin, rot=(-0.22, 0, 0), bevel=0.007, segs=2)
-    add_sphere("NoseTip", 0.012, (1.15, 1.0, 0.85), (0, 0.118, 1.670), m_skin, segs=12, rings=8)
+    # Back Denim Pockets
     for side in (-1, 1):
-        add_sphere(f"Nostril_{side}", 0.008, (1.0, 0.9, 0.75), (side * 0.011, 0.111, 1.666), m_skin, segs=10, rings=6)
+        add_box(f"BackPocket_{side}", (0.088, 0.016, 0.105), (side * 0.082, -0.132, 0.90), m_jeans_pocket, rot=(0.08, 0, side * 0.12), bevel=0.006, segs=1)
 
-    # Realistic Eyes (Sclera + Brown Iris + Eyelids + Sculpted Eyebrows)
-    for side in (-1, 1):
-        ex = side * 0.030
-        add_sphere(f"EyeBall_{side}", 0.0115, (1.0, 0.9, 0.95), (ex, 0.096, 1.706), m_sclera, segs=12, rings=8)
-        add_sphere(f"EyeIris_{side}", 0.0062, (1.0, 0.45, 1.0), (ex, 0.105, 1.706), m_iris, segs=12, rings=8)
-        add_box(f"UpperLid_{side}", (0.024, 0.012, 0.006), (ex, 0.101, 1.714), m_skin, rot=(0.15, 0, -side * 0.08), bevel=0.002, segs=1)
-        add_box(f"Eyebrow_{side}", (0.030, 0.010, 0.007), (ex + side * 0.002, 0.103, 1.724), m_hair, rot=(0.1, 0, -side * 0.10), bevel=0.002, segs=1)
-        # Sculpted Ears
-        add_sphere(f"Ear_{side}", 0.022, (0.38, 0.65, 1.25), (side * 0.080, 0.006, 1.688), m_skin, rot=(0.12, 0, -side * 0.22), segs=12, rings=8)
+    # Inner Crew-Neck Henley visible at front chest
+    make_loft("InnerChestTee", [
+        (0, 0.012, 0.99, 0.154, 0.108, 0.0, athletic_torso),
+        (0, 0.020, 1.16, 0.168, 0.120, 0.0, athletic_torso),
+        (0, 0.024, 1.32, 0.194, 0.132, 0.0, athletic_torso),
+        (0, 0.014, 1.45, 0.198, 0.118, 0.0, athletic_torso),
+        (0, 0.004, 1.52, 0.092, 0.082, 0.0, None),
+    ], m_tee, subsurf=1, segs=20)
 
-    # Sculpted Upper & Lower Lips + Subtle Chin/Jaw Stubble
-    add_sphere("UpperLip", 0.014, (1.65, 0.55, 0.42), (0, 0.104, 1.644), m_lips, segs=12, rings=8)
-    add_sphere("LowerLip", 0.013, (1.45, 0.58, 0.45), (0, 0.103, 1.636), m_lips, segs=12, rings=8)
-    add_sphere("ChinBeard", 0.044, (1.15, 0.92, 0.62), (0, 0.056, 1.616), m_stubble, segs=14, rings=10)
+    # Sculpted Biker Street Jacket with NATURAL SLOPED TRAPEZIUS SHOULDERS (zero boxy flat top!)
+    def jacket_contour(ang, lx, ly):
+        s = math.sin(ang)
+        if s > 0.78:
+            ly *= 0.91  # front jacket zip opening
+        return athletic_torso(ang, lx, ly)
 
-    # Volumetric Modern Nepali Styled Hair (Fade sides + Swept Textured Top Locks)
-    hair_cap_rings = [
-        (0, -0.018, 1.695, 0.079, 0.088),
-        (0, -0.012, 1.745, 0.083, 0.098),
-        (0, -0.006, 1.788, 0.078, 0.096),
-        (0, -0.002, 1.816, 0.052, 0.068),
+    jacket_rings = [
+        (0, 0.004, 0.96, 0.178, 0.126, 0.0, jacket_contour),  # Waist hem
+        (0, 0.010, 1.06, 0.174, 0.124, 0.0, jacket_contour),  # Tapered lower torso
+        (0, 0.018, 1.20, 0.196, 0.136, 0.0, jacket_contour),  # Ribcage / Lats
+        (0, 0.020, 1.34, 0.222, 0.144, 0.0, jacket_contour),  # Broad chest / Upper back
+        (0, 0.012, 1.43, 0.226, 0.132, 0.0, jacket_contour),  # Rounded shoulder line
+        (0, 0.006, 1.49, 0.165, 0.106, 0.0, jacket_contour),  # Natural Trapezius slope!
+        (0, 0.002, 1.535, 0.098, 0.088, 0.0, None),           # Collar base
     ]
-    make_loft("HairBaseCap", hair_cap_rings, m_hair, subsurf=1, segs=18)
-    # Sculpted swept hair locks along forehead & crown for realistic silhouette
-    for i in range(7):
-        t = (i - 3) / 3.0
+    make_loft("BikerJacketBody", jacket_rings, m_jacket, subsurf=2, segs=24)
+
+    # Jacket Back Yoke Seam, Vertical Tailoring Panels, Hem Waistband & Upright Collar
+    make_loft("JacketHemRib", [
+        (0, 0.004, 0.945, 0.180, 0.128),
+        (0, 0.004, 0.985, 0.181, 0.129),
+    ], m_jacket_seam, subsurf=0, segs=22)
+    make_loft("JacketCollar", [
+        (0, 0.000, 1.505, 0.098, 0.090),
+        (0, -0.006, 1.565, 0.094, 0.086),
+        (0, -0.010, 1.585, 0.088, 0.080),
+    ], m_jacket_seam, subsurf=1, segs=20)
+
+    # Subtle Crimson-Gold Dhaka Collar Scarf
+    make_loft("DhakaScarf", [
+        (0, 0.008, 1.495, 0.086, 0.082),
+        (0, 0.012, 1.545, 0.083, 0.079),
+    ], m_dhaka, subsurf=1, segs=18)
+    make_loft("DhakaGoldBand", [
+        (0, 0.012, 1.510, 0.088, 0.084),
+        (0, 0.013, 1.525, 0.087, 0.083),
+    ], m_dhaka_gold, subsurf=0, segs=18)
+
+    # Back Yoke + Shoulder Pads + Front Pockets + Zippers (Rich 3rd-Person Back Silhouette!)
+    add_box("BackYokePanel", (0.34, 0.022, 0.095), (0, -0.138, 1.38), m_jacket_seam, rot=(-0.12, 0, 0), bevel=0.008, segs=1)
+    for side in (-1, 1):
+        add_box(f"BackTailorSeam_{side}", (0.018, 0.018, 0.36), (side * 0.105, -0.132, 1.18), m_jacket_seam, rot=(0.04, 0, side * 0.06), bevel=0.004, segs=1)
+        add_box(f"ZipperRail_{side}", (0.011, 0.014, 0.46), (side * 0.040, 0.134, 1.22), m_brass, rot=(-0.04, 0, 0), bevel=0.003, segs=1)
+        add_box(f"ChestPocket_{side}", (0.074, 0.018, 0.080), (side * 0.118, 0.134, 1.30), m_jacket_seam, rot=(-0.06, 0, -side * 0.24), bevel=0.006, segs=1)
+        add_box(f"ShoulderPad_{side}", (0.095, 0.075, 0.026), (side * 0.185, -0.005, 1.465), m_jacket_seam, rot=(0, side * 0.34, 0), bevel=0.010, segs=2)
+
+    # Urban Tactical Cross-Body Sling Bag on Back (adds AAA Watch Dogs / GTA depth!)
+    add_box("SlingPackMain", (0.19, 0.095, 0.28), (-0.02, -0.168, 1.22), m_pack, rot=(0.08, -0.18, 0), bevel=0.028, segs=2)
+    add_box("SlingPackPocket", (0.15, 0.036, 0.15), (-0.03, -0.214, 1.18), m_jacket_seam, rot=(0.08, -0.18, 0), bevel=0.012, segs=2)
+    add_box("SlingStrapFront", (0.042, 0.018, 0.48), (0.01, 0.136, 1.24), m_jacket_seam, rot=(0.05, 0.62, 0.06), bevel=0.006, segs=1)
+    add_box("SlingStrapBuckle", (0.052, 0.024, 0.044), (0.06, 0.142, 1.30), m_brass, rot=(0.05, 0.62, 0.06), bevel=0.005, segs=1)
+
+    # Leather Belt + Brass Buckle + Side Holster
+    make_loft("LeatherBelt", [
+        (0, 0.004, 0.942, 0.182, 0.128),
+        (0, 0.004, 0.980, 0.182, 0.128),
+    ], m_belt, subsurf=0, segs=22)
+    add_box("BeltBuckle", (0.056, 0.024, 0.046), (0, 0.130, 0.961), m_brass, bevel=0.005, segs=1)
+    add_box("HipHolster", (0.044, 0.092, 0.125), (0.190, 0.015, 0.92), m_belt, bevel=0.010, segs=1)
+
+    # =========================================================================
+    # 2. FULL PROPORTIONATE NECK, SCULPTED REALISTIC HEAD & LAYERED BACK HAIR
+    # =========================================================================
+    make_loft("MuscularNeck", [
+        (0, 0.000, 1.50, 0.076, 0.072),
+        (0, 0.006, 1.56, 0.066, 0.066),
+        (0, 0.010, 1.62, 0.064, 0.066),
+    ], m_skin, subsurf=1, segs=18)
+
+    def realistic_head_shape(ang, lx, ly):
+        s = math.sin(ang)
+        if s > 0:
+            lx *= 0.95
+        else:
+            ly *= 1.04  # natural fuller occiput / back of skull
+        return lx, ly
+
+    make_loft("RealisticHead", [
+        (0, 0.026, 1.600, 0.036, 0.040, 0.0, realistic_head_shape),
+        (0, 0.022, 1.628, 0.062, 0.074, 0.0, realistic_head_shape),
+        (0, 0.016, 1.662, 0.078, 0.094, 0.0, realistic_head_shape),
+        (0, 0.012, 1.698, 0.085, 0.102, 0.0, realistic_head_shape),
+        (0, 0.008, 1.732, 0.086, 0.104, 0.0, realistic_head_shape),
+        (0, 0.002, 1.770, 0.086, 0.105, 0.0, None),
+        (0, -0.006, 1.808, 0.074, 0.092, 0.0, None),
+        (0, -0.010, 1.832, 0.036, 0.046, 0.0, None),
+    ], m_skin, subsurf=2, segs=22)
+
+    # Sculpted Nose, Eyes, Eyebrows, Ears, Lips & Beard Stubble
+    add_box("NoseBridge", (0.019, 0.028, 0.046), (0, 0.112, 1.702), m_skin, rot=(-0.22, 0, 0), bevel=0.007, segs=2)
+    add_sphere("NoseTip", 0.013, (1.15, 1.0, 0.85), (0, 0.125, 1.682), m_skin, segs=12, rings=8)
+    for side in (-1, 1):
+        ex = side * 0.033
+        add_sphere(f"Nostril_{side}", 0.0085, (1.0, 0.9, 0.75), (side * 0.012, 0.118, 1.678), m_skin, segs=10, rings=6)
+        add_sphere(f"EyeBall_{side}", 0.012, (1.0, 0.9, 0.95), (ex, 0.103, 1.720), m_sclera, segs=12, rings=8)
+        add_sphere(f"EyeIris_{side}", 0.0066, (1.0, 0.45, 1.0), (ex, 0.112, 1.720), m_iris, segs=12, rings=8)
+        add_box(f"UpperLid_{side}", (0.026, 0.012, 0.006), (ex, 0.108, 1.728), m_skin, rot=(0.15, 0, -side * 0.08), bevel=0.002, segs=1)
+        add_box(f"Eyebrow_{side}", (0.032, 0.010, 0.0075), (ex + side * 0.002, 0.110, 1.738), m_hair, rot=(0.1, 0, -side * 0.10), bevel=0.002, segs=1)
+        add_sphere(f"Ear_{side}", 0.023, (0.38, 0.65, 1.25), (side * 0.088, 0.004, 1.700), m_skin, rot=(0.12, 0, -side * 0.22), segs=12, rings=8)
+
+    add_sphere("UpperLip", 0.015, (1.65, 0.55, 0.42), (0, 0.111, 1.656), m_lips, segs=12, rings=8)
+    add_sphere("LowerLip", 0.014, (1.45, 0.58, 0.45), (0, 0.110, 1.647), m_lips, segs=12, rings=8)
+    add_sphere("ChinBeard", 0.048, (1.15, 0.92, 0.62), (0, 0.060, 1.628), m_stubble, segs=14, rings=10)
+
+    # Full Realistic Layered Nepali Hair (wraps seamlessly down the BACK of skull to nape!)
+    make_loft("HairBackFade", [
+        (0, -0.040, 1.635, 0.062, 0.056),  # Clean nape fade line
+        (0, -0.026, 1.685, 0.084, 0.082),  # Lower back head
+        (0, -0.016, 1.740, 0.090, 0.104),  # Mid back + sides
+        (0, -0.008, 1.792, 0.088, 0.108),  # Upper crown
+        (0, -0.004, 1.832, 0.062, 0.080),  # Top volume
+    ], m_hair, subsurf=2, segs=20)
+    # Textured swept-back volume locks on top & crown
+    for i in range(9):
+        t = (i - 4) / 4.0
         add_sphere(
             f"HairLock_{i}",
-            0.032,
-            (0.95, 1.95, 0.72),
-            (t * 0.048, 0.032 - abs(t) * 0.025, 1.805 - abs(t) * 0.016),
+            0.036,
+            (0.95, 2.05, 0.72),
+            (t * 0.056, 0.024 - abs(t) * 0.032, 1.822 - abs(t) * 0.020),
             m_hair,
-            rot=(-0.22, t * 0.25, -t * 0.2),
+            rot=(-0.20, t * 0.28, -t * 0.18),
             segs=10,
             rings=8,
         )
 
     # =========================================================================
-    # 3. ARTICULATED ANATOMICAL ARMS (ArmL, ArmR pivoted at shoulders!)
+    # 3. ARTICULATED ATHLETIC ARMS (ArmL, ArmR) + CORRECTLY ALIGNED 9MM PISTOL!
     # =========================================================================
     for side, arm_name in [(-1, "ArmL"), (1, "ArmR")]:
         piv = bpy.data.objects.new(arm_name, None)
-        piv.location = (side * 0.232, 0.008, 1.435)
+        piv.location = (side * 0.232, 0.004, 1.430)
         bpy.context.collection.objects.link(piv)
 
-        # Sculpted sleeve + forearm + elbow taper (local coords relative to shoulder pivot!)
-        arm_rings = [
-            (0.0, 0.00, 0.03, 0.062, 0.064),   # Deltoid cap
-            (0.0, 0.00, -0.08, 0.056, 0.058),  # Bicep
-            (0.0, -0.01, -0.22, 0.048, 0.050), # Mid upper arm
-            (0.0, -0.015, -0.32, 0.044, 0.046),# Elbow
-            (0.0, 0.005, -0.44, 0.040, 0.042), # Forearm
-            (0.0, 0.020, -0.54, 0.034, 0.034), # Jacket Cuff
-        ]
-        make_loft(f"{arm_name}_Sleeve", arm_rings, m_jacket, parent=piv, subsurf=1, segs=14)
+        # Rounded Deltoid Cap -> Muscular Bicep -> Tapered Elbow -> Forearm -> Cuff
+        make_loft(f"{arm_name}_Sleeve", [
+            (0.0, 0.000, 0.042, 0.072, 0.074),   # Rounded deltoid cap blending into shoulder
+            (0.0, 0.000, -0.050, 0.066, 0.068),  # Upper bicep
+            (0.0, -0.006, -0.195, 0.056, 0.058), # Lower bicep
+            (0.0, -0.012, -0.305, 0.050, 0.052), # Elbow
+            (0.0, 0.006, -0.430, 0.046, 0.048),  # Forearm
+            (0.0, 0.018, -0.535, 0.038, 0.038),  # Wrist cuff
+        ], m_jacket, parent=piv, subsurf=1, segs=16)
+
+        # Padded leather elbow patch & zippered cuff
+        add_sphere(f"{arm_name}_ElbowPad", 0.044, (0.95, 0.65, 1.35), (0.0, -0.040, -0.300), m_jacket_seam, parent=piv, segs=10, rings=8)
         make_loft(f"{arm_name}_Cuff", [
-            (0.0, 0.018, -0.525, 0.036, 0.036),
-            (0.0, 0.022, -0.560, 0.033, 0.033),
-        ], m_jacket_trim, parent=piv, subsurf=0, segs=14)
+            (0.0, 0.016, -0.520, 0.041, 0.041),
+            (0.0, 0.020, -0.558, 0.037, 0.037),
+        ], m_jacket_seam, parent=piv, subsurf=0, segs=16)
 
-        # Sculpted Wrist + Palm + Thumb + Fingers
-        add_sphere(f"{arm_name}_Palm", 0.036, (0.68, 0.95, 1.15), (0.0, 0.026, -0.600), m_skin, parent=piv, segs=12, rings=8)
-        add_cyl(f"{arm_name}_Thumb", 0.009, 0.042, (-side * 0.024, 0.044, -0.605), m_skin, parent=piv, rot=(0.55, side * 0.45, 0), verts=8)
+        # Realistic Sculpted Hand (Wrist + Palm + Thumb + Curved Fingers)
+        add_sphere(f"{arm_name}_Palm", 0.038, (0.72, 0.96, 1.18), (0.0, 0.022, -0.598), m_skin, parent=piv, segs=12, rings=8)
+        add_cyl(f"{arm_name}_Thumb", 0.0095, 0.044, (-side * 0.026, 0.038, -0.602), m_skin, parent=piv, rot=(0.50, side * 0.45, 0), verts=8)
         for fi in range(4):
-            fy = 0.008 + fi * 0.012
-            add_cyl(f"{arm_name}_Finger_{fi}", 0.0075, 0.048, (side * 0.004, fy + 0.014, -0.648), m_skin, parent=piv, rot=(0.25, 0, 0), verts=8)
+            fy = 0.006 + fi * 0.011
+            add_cyl(f"{arm_name}_Finger_{fi}", 0.008, 0.048, (side * 0.004, fy + 0.012, -0.646), m_skin, parent=piv, rot=(0.25, 0, 0), verts=8)
 
-        # Realistic 9mm Tactical Pistol in Right Hand (WeaponMesh!)
+        # === MATHEMATICALLY ALIGNED 9MM PISTOL IN RIGHT HAND (WeaponMesh) ===
+        # When ArmR rotates +1.45 rad (+83° around +X in Three.js) to aim FORWARD (-Z):
+        #   Blender -Z (down along arm) -> Three.js -Z (WORLD FORWARD = Barrel direction!)
+        #   Blender +Y (front of arm)   -> Three.js +Y (WORLD UP = Top of slide & sights!)
+        #   Blender -Y (back of arm)    -> Three.js -Y (WORLD DOWN = Pistol grip!)
         if side == 1:
             wpn = bpy.data.objects.new("WeaponMesh", None)
             wpn.parent = piv
-            wpn.location = (0.0, 0.035, -0.635)
+            wpn.location = (0.0, 0.025, -0.635)
             bpy.context.collection.objects.link(wpn)
-            # Pistol Slide + Barrel + Grip + Trigger Guard
-            add_box("PistolSlide", (0.028, 0.195, 0.034), (0.0, 0.072, -0.015), m_gun, parent=wpn, bevel=0.004, segs=1)
-            add_cyl("PistolBarrel", 0.009, 0.04, (0.0, 0.175, -0.014), m_gun, parent=wpn, rot=(math.pi / 2, 0, 0), verts=10)
-            add_box("PistolGrip", (0.026, 0.046, 0.105), (0.0, 0.005, 0.038), m_grip, parent=wpn, rot=(0.24, 0, 0), bevel=0.005, segs=1)
-            add_box("TriggerGuard", (0.014, 0.048, 0.024), (0.0, 0.048, 0.014), m_gun, parent=wpn, bevel=0.002, segs=1)
+            # Pistol Slide pointing along -Z (FORWARD when arm raises!), top along +Y (UP!)
+            add_box("PistolSlide", (0.028, 0.036, 0.215), (0.0, 0.038, -0.095), m_gun, parent=wpn, bevel=0.004, segs=1)
+            add_cyl("PistolBarrel", 0.009, 0.045, (0.0, 0.038, -0.212), m_gun, parent=wpn, verts=10)
+            # Pistol Grip extending along -Y (DOWN into palm when arm raises!)
+            add_box("PistolGrip", (0.026, 0.108, 0.046), (0.0, -0.020, -0.012), m_grip, parent=wpn, rot=(-0.22, 0, 0), bevel=0.005, segs=1)
+            add_box("TriggerGuard", (0.014, 0.028, 0.048), (0.0, 0.006, -0.064), m_gun, parent=wpn, bevel=0.002, segs=1)
 
     # =========================================================================
-    # 4. ARTICULATED ANATOMICAL LEGS & HIMALAYAN BOOTS (LegL, LegR at hips!)
+    # 4. ATHLETIC ARTICULATED LEGS, CARGO DENIM & RUGGED HIMALAYAN BOOTS
     # =========================================================================
     for side, leg_name in [(-1, "LegL"), (1, "LegR")]:
         piv = bpy.data.objects.new(leg_name, None)
-        piv.location = (side * 0.102, 0.0, 0.900)
+        piv.location = (side * 0.106, 0.0, 0.900)
         bpy.context.collection.objects.link(piv)
 
-        # Sculpted slim-fit denim jeans (Z=0.900 down to Z=0.140 -> local 0.0 down to -0.760)
-        leg_rings = [
-            (0.0, 0.00, 0.02, 0.088, 0.092),    # Hip / upper thigh
-            (0.0, 0.005, -0.14, 0.082, 0.086),  # Mid thigh
-            (0.0, 0.010, -0.34, 0.068, 0.072),  # Above knee
-            (0.0, 0.014, -0.43, 0.062, 0.066),  # Knee cap
-            (0.0, -0.006, -0.58, 0.060, 0.065), # Calf muscle
-            (0.0, -0.004, -0.75, 0.048, 0.052), # Jean cuff
-        ]
-        make_loft(f"{leg_name}_Jeans", leg_rings, m_jeans, parent=piv, subsurf=1, segs=16)
+        # Full athletic thigh -> sculpted knee -> muscular calf -> tapered boot-cut hem
+        make_loft(f"{leg_name}_Denim", [
+            (0.0, -0.004, 0.025, 0.098, 0.104),   # Upper hip/thigh
+            (0.0, 0.002, -0.140, 0.092, 0.096),   # Mid thigh
+            (0.0, 0.008, -0.335, 0.076, 0.080),   # Above knee
+            (0.0, 0.012, -0.435, 0.070, 0.074),   # Knee
+            (0.0, -0.008, -0.585, 0.068, 0.074),  # Muscular calf
+            (0.0, -0.004, -0.745, 0.056, 0.060),  # Hem over boot collar
+        ], m_jeans, parent=piv, subsurf=1, segs=18)
 
-        # Rugged Himalayan Leather Lace-Up Boot (resting EXACTLY at Z = 0 -> local -0.900!)
-        boot_shaft = [
-            (0.0, -0.004, -0.72, 0.050, 0.054),
-            (0.0, -0.002, -0.82, 0.048, 0.056),
-            (0.0, 0.010, -0.865, 0.052, 0.072),
-        ]
-        make_loft(f"{leg_name}_BootUpper", boot_shaft, m_boot, parent=piv, subsurf=1, segs=14)
-        # Sculpted toe box + heel + thick rubber lug sole resting cleanly at local Z = -0.900
-        add_sphere(f"{leg_name}_BootToe", 0.052, (0.98, 1.85, 0.65), (0.0, 0.062, -0.855), m_boot, parent=piv, segs=14, rings=10)
-        add_box(f"{leg_name}_BootSole", (0.104, 0.245, 0.032), (0.0, 0.038, -0.884), m_sole, parent=piv, bevel=0.008, segs=1)
-        # Brass boot lace eyelets
+        # Subtle Tactical Thigh Cargo Pocket & Knee Seam
+        add_box(f"{leg_name}_CargoPocket", (0.024, 0.105, 0.125), (side * 0.084, -0.004, -0.22), m_jeans_pocket, parent=piv, bevel=0.008, segs=1)
+
+        # Chunky Rugged Himalayan Combat Boot (resting flush at Z = 0 -> local -0.900!)
+        make_loft(f"{leg_name}_BootUpper", [
+            (0.0, -0.004, -0.720, 0.058, 0.062),
+            (0.0, -0.002, -0.820, 0.056, 0.064),
+            (0.0, 0.012, -0.862, 0.060, 0.078),
+        ], m_boot, parent=piv, subsurf=1, segs=16)
+        add_sphere(f"{leg_name}_BootToe", 0.058, (0.98, 1.88, 0.66), (0.0, 0.068, -0.852), m_boot, parent=piv, segs=14, rings=10)
+        add_box(f"{leg_name}_BootSole", (0.118, 0.268, 0.036), (0.0, 0.042, -0.882), m_sole, parent=piv, bevel=0.009, segs=1)
         for lz in (-0.755, -0.785, -0.815):
             for es in (-1, 1):
-                add_sphere(f"{leg_name}_Eyelet_{lz}_{es}", 0.005, (1, 1, 1), (es * 0.022, 0.052, lz), m_brass, parent=piv, segs=6, rings=4)
+                add_sphere(f"{leg_name}_Eyelet_{lz}_{es}", 0.0055, (1, 1, 1), (es * 0.025, 0.058, lz), m_brass, parent=piv, segs=6, rings=4)
 
-    # Count tris & Export GLB
     total_tris = 0
     for obj in bpy.data.objects:
         if obj.type == "MESH":
@@ -408,16 +419,16 @@ def build_realistic_nepali_hero():
         export_yup=True,
         export_apply=True,
     )
-    log(f"Exported nepali_character.glb | {total_tris} tris | {os.path.getsize(out_path)} bytes")
-    log("HERO_REALISTIC_OK")
+    log(f"Exported realistic v2 nepali_character.glb | {total_tris} tris | {os.path.getsize(out_path)} bytes")
+    log("HERO_REALISTIC_V2_OK")
 
 
 if __name__ == "__main__":
     if os.path.exists(LOG_PATH):
         os.remove(LOG_PATH)
-    log("Starting Ultra-Realistic Sculpted Nepali Hero Character Generation (Blender 5.3)...")
+    log("Starting AAA Realistic Nepali Hero v2 Generation (Blender 5.3)...")
     try:
-        build_realistic_nepali_hero()
+        build_realistic_nepali_hero_v2()
     except Exception as e:
         log("ERROR: " + str(e))
         log(traceback.format_exc())

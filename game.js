@@ -1497,17 +1497,35 @@
   phewaLake.position.set(-540, PHEWA_LEVEL_Y, 760);
   scene.add(phewaLake);
 
-  // Distant Himalayan Mountain Ring pushed FAR OUT (radius 1150m+ — ZERO overlap with road!)
+  // Distant Himalayan Mountain Ring — GUARANTEED clear of EVERY road in Pokhara, Muglin, Sindhuli & Kathmandu!
   function buildFarHimalayas() {
     const peakColors = [0x3d364d, 0x4d4360, 0x312c40];
-    const cx = 240, cz = -150;
+    const cx = 30, cz = 220;
     for (let i = 0; i < 40; i++) {
       const ang = (i / 40) * Math.PI * 2;
-      const dist = 1150 + (i % 3) * 110;
-      const h = 175 + Math.abs(Math.sin(i * 1.9)) * 195;
-      const r = 120 + (i % 4) * 35;
-      const mx = cx + Math.cos(ang) * dist;
-      const mz = cz + Math.sin(ang) * dist;
+      const h = 180 + Math.abs(Math.sin(i * 1.9)) * 210;
+      const r = 115 + (i % 4) * 30;
+      let dist = 1280 + (i % 3) * 120;
+      let mx = cx + Math.cos(ang) * dist;
+      let mz = cz + Math.sin(ang) * dist;
+
+      // Push mountain radially outward if its base comes anywhere near ANY road frame or Phewa Lake!
+      for (let tries = 0; tries < 8; tries++) {
+        let tooClose = Math.hypot(mx - (-540), mz - 760) < r + 290;
+        if (!tooClose) {
+          for (let j = 0; j < ROAD_SAMPLES; j += 4) {
+            const fp = roadFrames[j].pos;
+            if (Math.hypot(mx - fp.x, mz - fp.z) < r + 230) {
+              tooClose = true;
+              break;
+            }
+          }
+        }
+        if (!tooClose) break;
+        dist += 180;
+        mx = cx + Math.cos(ang) * dist;
+        mz = cz + Math.sin(ang) * dist;
+      }
 
       const peak = new THREE.Mesh(
         new THREE.ConeGeometry(r, h, 5),
@@ -1577,7 +1595,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=18`,
+        `${url}?v=19`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -2395,17 +2413,17 @@
       shiva.rotation.y = Math.atan2(-pf.right.x, -pf.right.z);
       scene.add(shiva);
 
-      // 4. Iconic Machhapuchhre (Fishtail Mountain) towering behind Phewa Lake!
+      // 4. Iconic Machhapuchhre (Fishtail Mountain) towering far behind Phewa Lake!
       const fishtail = fishtailTpl.clone(true);
-      fishtail.position.set(-680, -14, 960);
-      fishtail.scale.set(1.45, 1.55, 1.45);
+      fishtail.position.set(-720, -14, 1140);
+      fishtail.scale.set(1.55, 1.65, 1.55);
       fishtail.rotation.y = 0.6;
       scene.add(fishtail);
 
-      // Flanking Snow-Capped Annapurna Himalayan Range catching sunrise/sunset glow!
+      // Flanking Snow-Capped Annapurna Himalayan Range catching sunrise/sunset glow (well behind Phewa Lake!)
       [
-        { x: -340, z: 1020, sx: 1.55, sy: 1.4, rot: 0.35 },
-        { x: -920, z: 860, sx: 1.35, sy: 1.25, rot: 0.95 },
+        { x: -320, z: 1200, sx: 1.6, sy: 1.45, rot: 0.35 },
+        { x: -1040, z: 1020, sx: 1.45, sy: 1.35, rot: 0.95 },
       ].forEach((pk) => {
         const peak = fishtailTpl.clone(true);
         peak.position.set(pk.x, -16, pk.z);
@@ -4527,7 +4545,7 @@
       if (npc.limbs.legL) npc.limbs.legL.rotation.x = swing;
       if (npc.limbs.legR) npc.limbs.legR.rotation.x = -swing;
       if (npc.limbs.armL) npc.limbs.armL.rotation.x = -swing * 0.7;
-      if (npc.limbs.armR) npc.limbs.armR.rotation.x = npc.aggro ? -1.45 : swing * 0.7;
+      if (npc.limbs.armR) npc.limbs.armR.rotation.x = npc.aggro ? 1.42 : swing * 0.7;
       if (npc.limbs.weapon) npc.limbs.weapon.visible = npc.hostile;
     }
 
@@ -4590,8 +4608,9 @@
         const sw = Math.abs(walkSpeed) > 0.3 ? Math.sin(walkCycle) * 0.55 : 0;
         if (playerCharLimbs.legL) playerCharLimbs.legL.rotation.x = sw;
         if (playerCharLimbs.legR) playerCharLimbs.legR.rotation.x = -sw;
-        if (playerCharLimbs.armL) playerCharLimbs.armL.rotation.x = -sw * 0.7;
-        if (playerCharLimbs.armR) playerCharLimbs.armR.rotation.x = -1.35; // Aiming pistol forward!
+        if (playerCharLimbs.armL) playerCharLimbs.armL.rotation.x = -sw * 0.65;
+        // Positive +X rotation swings right arm STRAIGHT FORWARD (-Z) and tracks vertical aim pitch!
+        if (playerCharLimbs.armR) playerCharLimbs.armR.rotation.x = 1.44 - onFootPitch * 0.85;
       }
 
       // Show "[F] ENTER <VEHICLE>" prompt when standing near any parked or passing vehicle!

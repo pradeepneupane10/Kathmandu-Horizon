@@ -470,15 +470,15 @@
     },
     sunset: {
       label: 'SUNSET',
-      zenith: 0x1a1238,
-      mid: 0x9c2f58,
-      horizon: 0xff7b38,
-      fog: 0x7d3a4f,
-      sunColor: 0xff8c42,
-      sunInt: 2.4,
-      ambColor: 0xd98492,
-      ambGround: 0x261d24,
-      ambInt: 1.24,
+      zenith: 0x161030,
+      mid: 0x8f2c52,
+      horizon: 0xff7736,
+      fog: 0x6e354a,
+      sunColor: 0xff8a3d,
+      sunInt: 2.25,
+      ambColor: 0xb86a82,
+      ambGround: 0x1c141d,
+      ambInt: 0.90,
       sunAz: -1.72, // West-South-West (-X, +0.15Z) — true sunset over Phewa Lake!
       sunEl: 0.12,
       stars: 0.28,
@@ -487,18 +487,18 @@
     night: {
       label: 'NIGHT',
       zenith: 0x030714,
-      mid: 0x0a1530,
-      horizon: 0x172b52,
-      fog: 0x0d1730,
-      sunColor: 0x8eb4ff,
-      sunInt: 0.92,
-      ambColor: 0x3b5285,
-      ambGround: 0x111520,
-      ambInt: 0.98,
+      mid: 0x09132b,
+      horizon: 0x142548,
+      fog: 0x0a1326,
+      sunColor: 0x7ea8f8,
+      sunInt: 0.78,
+      ambColor: 0x304675,
+      ambGround: 0x0d111a,
+      ambInt: 0.74,
       sunAz: -2.4,
       sunEl: 0.42,
       stars: 0.95,
-      cloudTint: 0x334c78,
+      cloudTint: 0x2b426b,
     },
   };
   let autoCycleEnabled = false;
@@ -1701,7 +1701,18 @@
     uFogColor: { value: new THREE.Color(0x7d3a4f) },
     uAmbInt:   { value: 1.24 },
   };
-  let pokharaLightsMat = null;
+  const cityLightsUniforms = {
+    uTime:       { value: 0.0 },
+    uOpacity:    { value: 0.36 },
+    uPixelRatio: { value: renderer.getPixelRatio() },
+  };
+  const lampHaloUniforms = {
+    uTime:       { value: 0.0 },
+    uOpacity:    { value: 0.55 },
+    uPixelRatio: { value: renderer.getPixelRatio() },
+  };
+  let cafeLampMat = null;
+  let lampPoolMat = null;
 
   function buildRealisticHimalayas() {
     const cx = -220, cz = 40;
@@ -1854,39 +1865,109 @@
     });
     scene.add(new THREE.Mesh(hGeo, himalayaMat));
 
-    // --- LAYER 3: Authentic Pokhara Eastern Lakeside & NW Sarangkot Hillside Night Lights! ---
-    const lightPts = [], lightCols = [];
-    const pal = [[1.0, 0.86, 0.52], [1.0, 0.95, 0.84], [1.0, 0.68, 0.30]];
-    // Dense glowing Eastern Lakeside Promenade strip (x = -965..-890, z = -275..-95)
-    for (let i = 0; i < 220; i++) {
-      const lx = -962 + (i % 11) * 9 + Math.sin(i * 2.1) * 4;
-      const lz = -270 + (i / 220) * 185 + Math.cos(i * 1.7) * 5;
-      const ly = 9.8 + (i % 4) * 2.6;
-      lightPts.push(lx, ly, lz);
-      const c = pal[i % 3]; lightCols.push(c[0], c[1], c[2]);
+    // --- LAYER 3: Realistic Ground-Hugging Himalayan Hillside Village Lights (Soft Circular GLSL Bokeh!) ---
+    // Placed organically ON the actual sculpted foothill slopes (never floating in midair or giant squares!)
+    const lightPts = [], lightCols = [], lightSizes = [], lightPhases = [];
+    const pal = [
+      [1.00, 0.66, 0.24], // Warm Nepali sodium-vapor amber
+      [1.00, 0.83, 0.48], // Cozy tungsten gold
+      [1.00, 0.94, 0.78], // Soft warm incandescent cream
+      [0.84, 0.92, 1.00], // Occasional crisp cool village LED
+    ];
+    let lSeed = 4219;
+    const lRand = () => {
+      lSeed = (lSeed * 1664525 + 1013904223) >>> 0;
+      return lSeed / 4294967296;
+    };
+
+    function addHillsideVillageCluster(baseAng, baseT, angSpread, tSpread, count) {
+      for (let i = 0; i < count; i++) {
+        // Organic Gaussian-like scatter around village center (zero mechanical rows!)
+        const ga = (lRand() + lRand() - 1.0) * angSpread;
+        const gt = (lRand() + lRand() - 1.0) * tSpread;
+        const ang = baseAng + ga;
+        const t = Math.max(0.07, Math.min(0.46, baseT + gt));
+        const r0 = safeInnerRadius(ang, 1280);
+        const rad = r0 + t * 480;
+        const bell = Math.sin(t * Math.PI);
+        const hillN = 0.55 + 0.45 * fbmHill(ang, t);
+        const h = Math.max(4, -10 + bell * bell * (110 + hillN * 145));
+        lightPts.push(cx + Math.cos(ang) * rad, h + 2.5 + lRand() * 1.4, cz + Math.sin(ang) * rad);
+        const pick = lRand();
+        const c = pick < 0.44 ? pal[0] : pick < 0.76 ? pal[1] : pick < 0.92 ? pal[2] : pal[3];
+        lightCols.push(c[0], c[1], c[2]);
+        lightSizes.push(1.05 + lRand() * 1.45);
+        lightPhases.push(lRand() * Math.PI * 2);
+      }
     }
-    // Twinkling Sarangkot NW hillside village lights rising behind Phewa Lake (exact night photo look!)
-    for (let i = 0; i < 180; i++) {
-      const lx = -1240 + (i / 180) * 300;
-      const lz = -305 - (i % 15) * 14;
-      const ly = 14 + (i % 15) * 4.2 + Math.sin(i) * 2;
-      lightPts.push(lx, ly, lz);
-      const c = pal[(i + 1) % 3]; lightCols.push(c[0], c[1], c[2]);
+
+    // Sarangkot, Methlang, Pame & Kahun Danda village clusters rising behind Pokhara & Phewa Lake!
+    const pokharaClusters = [
+      [1.04 * Math.PI, 0.14, 0.045, 0.06, 18],
+      [1.09 * Math.PI, 0.22, 0.050, 0.08, 22],
+      [1.14 * Math.PI, 0.18, 0.055, 0.08, 26],
+      [1.18 * Math.PI, 0.30, 0.045, 0.07, 22],
+      [1.22 * Math.PI, 0.16, 0.050, 0.07, 24],
+      [1.27 * Math.PI, 0.26, 0.045, 0.07, 20],
+      [1.33 * Math.PI, 0.19, 0.050, 0.08, 20],
+      [1.39 * Math.PI, 0.24, 0.045, 0.07, 16],
+    ];
+    for (const [a, t, as, ts, n] of pokharaClusters) addHillsideVillageCluster(a, t, as, ts, n);
+
+    // Kathmandu Valley rim hillside settlements (Shivapuri, Nagarkot, Phulchoki, Chandragiri)
+    for (let c = 0; c < 18; c++) {
+      const a = (c / 18) * Math.PI * 2 + (lRand() - 0.5) * 0.14;
+      addHillsideVillageCluster(a, 0.12 + lRand() * 0.22, 0.055, 0.075, 11 + Math.floor(lRand() * 7));
     }
-    // Nagarkot / Chandragiri / Shivapuri Kathmandu hillside lights
-    for (let i = 0; i < 120; i++) {
-      const ang = (i / 120) * Math.PI * 2;
-      const r = 420 + (i % 7) * 45;
-      lightPts.push(Math.cos(ang) * r, 18 + (i % 6) * 8, Math.sin(ang) * r);
-      const c = pal[(i + 2) % 3]; lightCols.push(c[0], c[1], c[2]);
-    }
+
     const lGeo = new THREE.BufferGeometry();
     lGeo.setAttribute('position', new THREE.Float32BufferAttribute(lightPts, 3));
-    lGeo.setAttribute('color', new THREE.Float32BufferAttribute(lightCols, 3));
-    pokharaLightsMat = new THREE.PointsMaterial({
-      size: 5.5, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending,
+    lGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(lightCols, 3));
+    lGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(lightSizes, 1));
+    lGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(lightPhases, 1));
+
+    const cityLightsMat = new THREE.ShaderMaterial({
+      uniforms: cityLightsUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vTwinkle;
+        varying float vFade;
+        void main() {
+          vColor = aColor;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float dist = max(1.0, -mv.z);
+          gl_PointSize = clamp((aSize * 260.0 / dist) * uPixelRatio, 1.8, 9.0);
+          vTwinkle = 0.80 + 0.20 * sin(uTime * 2.0 + aPhase);
+          vFade = smoothstep(55.0, 150.0, dist) * (1.0 - smoothstep(1900.0, 2550.0, dist));
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        varying vec3 vColor;
+        varying float vTwinkle;
+        varying float vFade;
+        void main() {
+          vec2 p = gl_PointCoord - vec2(0.5);
+          float r2 = dot(p, p) * 4.0;
+          if (r2 > 1.0) discard;
+          float core = exp(-r2 * 13.5);
+          float halo = exp(-r2 * 3.1) * 0.42;
+          float alpha = (core + halo) * uOpacity * vTwinkle * vFade;
+          vec3 col = mix(vColor, vec3(1.0, 0.97, 0.90), core * 0.65);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
     });
-    scene.add(new THREE.Points(lGeo, pokharaLightsMat));
+    scene.add(new THREE.Points(lGeo, cityLightsMat));
   }
   buildRealisticHimalayas();
 
@@ -2800,22 +2881,63 @@
         });
       }
 
-      // 4d. Pokhara Eastern Lakeside Waterfront Promenade (Jetties WEST into Phewa, Resorts EAST!)
+      // 4d. Pokhara Eastern Lakeside Waterfront Promenade (Realistic Hooded Café Streetlamps + Warm Glow Halos + Light Pools!)
       const jettyMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
-      const cafeLampMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
-      const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metallic: 0.6 });
+      cafeLampMat = new THREE.MeshBasicMaterial({ color: 0xffd584 });
+      const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.45, metalness: 0.65 });
+      const lampHoodGeo = new THREE.ConeGeometry(0.32, 0.20, 8);
+      const lampArmGeo = new THREE.CylinderGeometry(0.04, 0.045, 0.95, 6);
+      const lampPoleGeo = new THREE.CylinderGeometry(0.06, 0.10, 4.4, 8);
+      const lampBulbGeo = new THREE.SphereGeometry(0.16, 8, 8);
+
+      // Soft warm radial light-pool texture for promenade ground illumination (1 tiny 64x64 canvas, zero PointLight lag!)
+      const poolCv = document.createElement('canvas');
+      poolCv.width = 64; poolCv.height = 64;
+      const pCtx = poolCv.getContext('2d');
+      const pGrad = pCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
+      pGrad.addColorStop(0.0, 'rgba(255, 198, 108, 0.92)');
+      pGrad.addColorStop(0.38, 'rgba(255, 158, 64, 0.36)');
+      pGrad.addColorStop(1.0, 'rgba(255, 130, 40, 0.0)');
+      pCtx.fillStyle = pGrad;
+      pCtx.fillRect(0, 0, 64, 64);
+      lampPoolMat = new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(poolCv),
+        transparent: true,
+        opacity: lampHaloUniforms.uOpacity.value * 0.42,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const lampPoolGeo = new THREE.PlaneGeometry(8.5, 8.5);
+      lampPoolGeo.rotateX(-Math.PI / 2);
+      const lampHaloPts = [];
+
       if (prithviRoad) {
         for (let i = 0; i < prithviRoad.frames.length; i += 4) {
           const pf2 = prithviRoad.frames[i];
           const u = pf2.t;
           if (u >= 0.56 && u <= 0.78) {
-            // West Shore (left of Northbound Lakeside road): Café Lamps + Wooden Boat Jetties into Phewa Lake!
+            // West Shore (left of Northbound Lakeside road): Sleek Hooded Café Streetlamps + Soft Warm Halos & Pools!
             const lp = pf2.pos.clone().addScaledVector(pf2.right, -10.5);
-            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), lampPoleMat);
-            pole.position.set(lp.x, pf2.pos.y + 2.0, lp.z);
-            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), cafeLampMat);
-            bulb.position.set(lp.x, pf2.pos.y + 4.2, lp.z);
-            scene.add(pole, bulb);
+            const armTip = lp.clone().addScaledVector(pf2.right, 0.85);
+            const pole = new THREE.Mesh(lampPoleGeo, lampPoleMat);
+            pole.position.set(lp.x, pf2.pos.y + 2.2, lp.z);
+
+            const arm = new THREE.Mesh(lampArmGeo, lampPoleMat);
+            arm.position.set((lp.x + armTip.x) * 0.5, pf2.pos.y + 4.35, (lp.z + armTip.z) * 0.5);
+            arm.lookAt(armTip.x, pf2.pos.y + 4.35, armTip.z);
+            arm.rotateX(Math.PI / 2);
+
+            const hood = new THREE.Mesh(lampHoodGeo, lampPoleMat);
+            hood.position.set(armTip.x, pf2.pos.y + 4.36, armTip.z);
+
+            const bulb = new THREE.Mesh(lampBulbGeo, cafeLampMat);
+            bulb.position.set(armTip.x, pf2.pos.y + 4.20, armTip.z);
+            lampHaloPts.push(armTip.x, pf2.pos.y + 4.20, armTip.z);
+
+            const pool = new THREE.Mesh(lampPoolGeo, lampPoolMat);
+            pool.position.set(armTip.x, pf2.pos.y + 0.08, armTip.z);
+
+            scene.add(pole, arm, hood, bulb, pool);
             if (i % 12 === 0) {
               const jetty = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.35, 11.5), jettyMat);
               const jp = pf2.pos.clone().addScaledVector(pf2.right, -16.5);
@@ -2843,6 +2965,43 @@
         }
       }
 
+      // Single-draw-call soft warm radial bokeh halos around every Lakeside streetlamp bulb!
+      if (lampHaloPts.length > 0) {
+        const lhGeo = new THREE.BufferGeometry();
+        lhGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampHaloPts, 3));
+        const lampHaloMat = new THREE.ShaderMaterial({
+          uniforms: lampHaloUniforms,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          vertexShader: `
+            uniform float uPixelRatio;
+            varying float vFade;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              float dist = max(1.0, -mv.z);
+              gl_PointSize = clamp((760.0 / dist) * uPixelRatio, 3.0, 44.0);
+              vFade = 1.0 - smoothstep(140.0, 320.0, dist);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            uniform float uOpacity;
+            varying float vFade;
+            void main() {
+              vec2 p = gl_PointCoord - vec2(0.5);
+              float r2 = dot(p, p) * 4.0;
+              if (r2 > 1.0) discard;
+              float core = exp(-r2 * 18.0) * 0.95;
+              float halo = exp(-r2 * 3.4) * 0.42;
+              vec3 col = mix(vec3(1.0, 0.64, 0.24), vec3(1.0, 0.95, 0.82), core);
+              gl_FragColor = vec4(col, (core + halo) * uOpacity * vFade);
+            }
+          `,
+        });
+        scene.add(new THREE.Points(lhGeo, lampHaloMat));
+      }
+
       // 4e. Iconic MUGLIN TRISHULI JHOLUNGE PUL (Anchored cleanly across narrow Trishuli Gorge!)
       const jBridge = jholungeTpl.clone(true);
       jBridge.position.set(-690, RIVER_LEVEL_Y + 7.2, -92);
@@ -2850,8 +3009,8 @@
       scene.add(jBridge);
 
       // 4e2. MANAKAMANA CABLE CAR at Kurintar (Pylons + Elevated Cable + Gondolas!)
-      const ccMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metallic: 0.4 });
-      const towerMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metallic: 0.7 });
+      const ccMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.4 });
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metalness: 0.7 });
       const ccT1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 16, 2.2), towerMat);
       ccT1.position.set(-618, 12, -32);
       const ccT2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 22, 2.2), towerMat);
@@ -3275,7 +3434,8 @@
     skyUniforms.uSunDir.value.copy(currentSunDir);
     skyUniforms.uStarAlpha.value = stars;
 
-    const nightGlowLevel = stars > 0.5 ? 0.95 : el < 0.22 ? 0.55 : 0.0;
+    const nightGlowLevel = stars > 0.5 ? 0.95 : el < 0.22 ? 0.48 : 0.0;
+    const hillLightLevel = stars > 0.5 ? 1.0 : el < 0.20 ? 0.38 : 0.0;
     for (let wi = 0; wi < waterUniformsList.length; wi++) {
       const wu = waterUniformsList[wi];
       wu.uSunDir.value.copy(currentSunDir);
@@ -3288,7 +3448,10 @@
     himalayaUniforms.uSkyColor.value.set(mHex);
     himalayaUniforms.uFogColor.value.set(fHex);
     himalayaUniforms.uAmbInt.value = aInt;
-    if (pokharaLightsMat) pokharaLightsMat.opacity = nightGlowLevel;
+    cityLightsUniforms.uOpacity.value = hillLightLevel;
+    lampHaloUniforms.uOpacity.value = nightGlowLevel;
+    if (lampPoolMat) lampPoolMat.opacity = stars > 0.5 ? 0.42 : el < 0.22 ? 0.20 : 0.0;
+    if (cafeLampMat) cafeLampMat.color.setHex(nightGlowLevel > 0.1 ? 0xffd584 : 0xd8dee9);
 
     scene.fog = new THREE.FogExp2(fHex, isRaining ? 0.0026 : el < 0.2 ? 0.00105 : 0.00082);
     sunLight.color.set(sHex);
@@ -4743,6 +4906,8 @@
     if (bikeCrashGrace > 0) bikeCrashGrace = Math.max(0, bikeCrashGrace - dt);
     skyDome.position.copy(camera.position);
     skyUniforms.uTime.value = roadTime;
+    cityLightsUniforms.uTime.value = roadTime;
+    lampHaloUniforms.uTime.value = roadTime;
     for (const wu of waterUniformsList) wu.uTime.value = roadTime;
     stepDynamicSkyCycle(dt);
 

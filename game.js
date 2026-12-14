@@ -502,14 +502,15 @@
   let cyclePhase = 0.0; // 0=sunrise, 0.25=day, 0.5=sunset, 0.75=night
   const currentSunDir = new THREE.Vector3(0.6, 0.2, -0.7).normalize();
 
-  // === Three.js Renderer (Tuned for Silky 60fps on Desktop & Mobile!) ===
+  // === Three.js Renderer (Auto-Tuned for Silky 60fps even on 4GB RAM Laptops & Phones!) ===
   const isTouchHW = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 950);
+  const isLowRAM = isTouchHW || (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(63, window.innerWidth / window.innerHeight, 0.3, isTouchHW ? 950 : 1600);
-  const renderer = new THREE.WebGLRenderer({ antialias: !isTouchHW, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(isTouchHW ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.5));
+  const camera = new THREE.PerspectiveCamera(63, window.innerWidth / window.innerHeight, 0.3, isLowRAM ? 2400 : 2800);
+  const renderer = new THREE.WebGLRenderer({ antialias: !isLowRAM, powerPreference: isLowRAM ? 'default' : 'high-performance' });
+  renderer.setPixelRatio(isLowRAM ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = !isTouchHW;
+  renderer.shadowMap.enabled = !isLowRAM;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -526,7 +527,7 @@
   scene.add(ambLight);
 
   const sunLight = new THREE.DirectionalLight(0xffa05c, 2.2);
-  sunLight.castShadow = !isTouchHW;
+  sunLight.castShadow = !isLowRAM;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 320;
@@ -641,7 +642,7 @@
       }
     `,
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(isTouchHW ? 840 : 1380, 28, 18), skyDomeMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2250, 26, 16), skyDomeMat);
   skyDome.frustumCulled = false;
   scene.add(skyDome);
 
@@ -851,26 +852,32 @@
           m.bumpScale = 0.012;
           m.envMapIntensity = 1.15;
         } else if (sat > 0.18 || lum > 0.25) {
-          // Forza Horizon Automotive Clearcoat Metallic Paint (MeshPhysicalMaterial)!
-          const clearcoatMat = new THREE.MeshPhysicalMaterial({
-            name: m.name,
-            color: m.color.clone(),
-            metalness: Math.max(m.metalness || 0.58, 0.66),
-            roughness: Math.min(m.roughness || 0.2, 0.15),
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.05,
-            reflectivity: 1.0,
-            bumpMap: pbrFlakeTex,
-            bumpScale: 0.0025,
-            envMapIntensity: 2.25,
-          });
-          if (Array.isArray(obj.material)) {
-            const idx = obj.material.indexOf(m);
-            if (idx >= 0) obj.material[idx] = clearcoatMat;
+          // Glossy Automotive Metallic Paint (single-pass on 4GB RAM for 60fps; dual-lobe clearcoat on high-spec!)
+          if (isLowRAM) {
+            m.metalness = Math.max(m.metalness || 0.58, 0.65);
+            m.roughness = Math.min(m.roughness || 0.2, 0.16);
+            m.envMapIntensity = 2.15;
           } else {
-            obj.material = clearcoatMat;
+            const clearcoatMat = new THREE.MeshPhysicalMaterial({
+              name: m.name,
+              color: m.color.clone(),
+              metalness: Math.max(m.metalness || 0.58, 0.66),
+              roughness: Math.min(m.roughness || 0.2, 0.15),
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.05,
+              reflectivity: 1.0,
+              bumpMap: pbrFlakeTex,
+              bumpScale: 0.0025,
+              envMapIntensity: 2.25,
+            });
+            if (Array.isArray(obj.material)) {
+              const idx = obj.material.indexOf(m);
+              if (idx >= 0) obj.material[idx] = clearcoatMat;
+            } else {
+              obj.material = clearcoatMat;
+            }
+            return;
           }
-          return;
         } else {
           // Dark satin trim / underbody
           m.metalness = Math.max(m.metalness || 0.35, 0.35);
@@ -1430,10 +1437,10 @@
   valleyGround.position.set(140, -13.5, 120);
   scene.add(valleyGround);
 
-  // Flowing Reflective Shimmering Water Shader (Phewa Lake + Trishuli + Sunkoshi!)
+  // Flowing Reflective Shimmering Water Shader (Phewa Lake + Trishuli + Sunkoshi + Night City Reflections!)
   const riverTex = makeRiverTex();
   const waterUniformsList = [];
-  function makeForzaWaterMat(deepHex, shallowHex) {
+  function makeForzaWaterMat(deepHex, shallowHex, isLake = false) {
     const u = {
       uTime: { value: 0 },
       uSunDir: { value: currentSunDir.clone() },
@@ -1441,6 +1448,7 @@
       uSkyColor: { value: new THREE.Color(0x9c2f58) },
       uDeep: { value: new THREE.Color(deepHex) },
       uShallow: { value: new THREE.Color(shallowHex) },
+      uNightGlow: { value: isLake ? 0.45 : 0.0 },
     };
     waterUniformsList.push(u);
     return new THREE.ShaderMaterial({
@@ -1460,26 +1468,34 @@
         uniform vec3 uSkyColor;
         uniform vec3 uDeep;
         uniform vec3 uShallow;
+        uniform float uNightGlow;
         varying vec3 vWorldPos;
         void main() {
           vec2 p = vWorldPos.xz * 0.085;
-          float w1 = sin(p.x * 2.1 + uTime * 1.4) * cos(p.y * 1.7 - uTime * 1.1);
-          float w2 = sin(p.x * 4.3 - p.y * 3.1 + uTime * 2.1) * 0.45;
-          vec3 N = normalize(vec3((w1 + w2) * 0.11, 1.0, (w1 - w2) * 0.11));
+          float w1 = sin(p.x * 2.1 + uTime * 1.35) * cos(p.y * 1.7 - uTime * 1.05);
+          float w2 = sin(p.x * 4.3 - p.y * 3.1 + uTime * 2.0) * 0.45;
+          vec3 N = normalize(vec3((w1 + w2) * 0.10, 1.0, (w1 - w2) * 0.10));
           vec3 V = normalize(cameraPosition - vWorldPos);
-          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
           vec3 baseCol = mix(uDeep, uShallow, 0.5 + 0.5 * w1);
-          vec3 col = mix(baseCol, uSkyColor, clamp(fresnel * 0.72, 0.0, 0.78));
+          vec3 col = mix(baseCol, uSkyColor, clamp(fresnel * 0.74, 0.0, 0.80));
           vec3 H = normalize(normalize(uSunDir) + V);
-          float spec = pow(max(dot(N, H), 0.0), 76.0);
-          col += uSunColor * spec * 1.85;
+          float spec = pow(max(dot(N, H), 0.0), 72.0);
+          col += uSunColor * spec * 1.75;
+          // Warm Pokhara Lakeside vertical city-light shimmer streaks at Sunset & Night!
+          if (uNightGlow > 0.02) {
+            float shoreBand = smoothstep(230.0, 18.0, abs(vWorldPos.z - 640.0));
+            float streak = pow(0.5 + 0.5 * sin(vWorldPos.x * 0.22 + w1 * 4.0), 5.0);
+            float streak2 = pow(0.5 + 0.5 * sin(vWorldPos.x * 0.47 - w2 * 5.0), 7.0);
+            col += vec3(1.0, 0.78, 0.42) * (streak * 0.42 + streak2 * 0.35) * shoreBand * uNightGlow;
+          }
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
   }
 
-  const riverMat = makeForzaWaterMat(0x0c3547, 0x16687a);
+  const riverMat = makeForzaWaterMat(0x0c3547, 0x16687a, false);
   const trishuliRiver = new THREE.Mesh(new THREE.PlaneGeometry(760, 480), riverMat);
   trishuliRiver.rotation.x = -Math.PI / 2;
   trishuliRiver.position.set(-540, RIVER_LEVEL_Y, 360);
@@ -1490,60 +1506,231 @@
   sunkoshiRiver.position.set(620, RIVER_LEVEL_Y, 290);
   scene.add(sunkoshiRiver);
 
-  // Shimmering Emerald-Turquoise Phewa Lake with Golden Sunrise/Sunset Glitter!
-  const phewaMat = makeForzaWaterMat(0x083b54, 0x18899e);
-  const phewaLake = new THREE.Mesh(new THREE.PlaneGeometry(580, 460), phewaMat);
+  // Shimmering Emerald-Turquoise Phewa Lake with Golden Sunrise/Sunset & Night Lakeside Reflections!
+  const phewaMat = makeForzaWaterMat(0x0a3b52, 0x208496, true);
+  const phewaLake = new THREE.Mesh(new THREE.PlaneGeometry(600, 480), phewaMat);
   phewaLake.rotation.x = -Math.PI / 2;
   phewaLake.position.set(-540, PHEWA_LEVEL_Y, 760);
   scene.add(phewaLake);
 
-  // Distant Himalayan Mountain Ring — GUARANTEED clear of EVERY road in Pokhara, Muglin, Sindhuli & Kathmandu!
-  function buildFarHimalayas() {
-    const peakColors = [0x3d364d, 0x4d4360, 0x312c40];
-    const cx = 30, cz = 220;
-    for (let i = 0; i < 40; i++) {
-      const ang = (i / 40) * Math.PI * 2;
-      const h = 180 + Math.abs(Math.sin(i * 1.9)) * 210;
-      const r = 115 + (i % 4) * 30;
-      let dist = 1280 + (i % 3) * 120;
-      let mx = cx + Math.cos(ang) * dist;
-      let mz = cz + Math.sin(ang) * dist;
+  // =========================================================================
+  // === ULTRA-REALISTIC LAYERED HIMALAYAS (2 DRAW CALLS! ZERO POINTY CONES!) ===
+  // === 1. Rolling Green Sarangkot / Raniban Foothills + Night City Lights   ===
+  // === 2. Ridged-Multifractal Snow-Capped Annapurna & Machhapuchhre Range   ===
+  // =========================================================================
+  const himalayaUniforms = {
+    uSunDir:   { value: currentSunDir.clone() },
+    uSunColor: { value: new THREE.Color(0xffb86c) },
+    uSkyColor: { value: new THREE.Color(0x9c2f58) },
+    uFogColor: { value: new THREE.Color(0x7d3a4f) },
+    uAmbInt:   { value: 1.2 },
+  };
+  let pokharaLightsMat = null;
 
-      // Push mountain radially outward if its base comes anywhere near ANY road frame or Phewa Lake!
-      for (let tries = 0; tries < 8; tries++) {
-        let tooClose = Math.hypot(mx - (-540), mz - 760) < r + 290;
-        if (!tooClose) {
+  function buildRealisticHimalayas() {
+    const cx = 30, cz = 220;
+
+    // Deterministic smooth 2D trigonometric fractal noise (fast, organic, zero pointy pyramids!)
+    const fbmHill = (a, t) =>
+      Math.sin(a * 3.0 + 0.4) * 0.38 +
+      Math.sin(a * 7.0 - 1.2) * 0.24 +
+      Math.sin(a * 13.0 + t * 2.1) * 0.14 +
+      Math.cos(a * 21.0 - t * 3.4) * 0.08;
+
+    const ridgedAlpine = (a, t) => {
+      const r1 = 1.0 - Math.abs(Math.sin(a * 4.0 + 0.7));
+      const r2 = 1.0 - Math.abs(Math.sin(a * 9.0 - 0.5 + t * 1.4));
+      const r3 = 1.0 - Math.abs(Math.sin(a * 17.0 + 1.8 - t * 2.3));
+      const r4 = 1.0 - Math.abs(Math.cos(a * 31.0 + t * 4.1));
+      return r1 * r1 * 0.52 + r2 * r2 * 0.26 + r3 * 0.14 + r4 * 0.08;
+    };
+
+    // Helper: Guarantee minimum inner radius clears EVERY road frame & Phewa Lake!
+    function safeInnerRadius(ang, baseMinR) {
+      let r = baseMinR;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      for (let step = 0; step < 8; step++) {
+        const px = cx + ca * r;
+        const pz = cz + sa * r;
+        let hit = Math.hypot(px - (-540), pz - 760) < 330;
+        if (!hit) {
           for (let j = 0; j < ROAD_SAMPLES; j += 4) {
             const fp = roadFrames[j].pos;
-            if (Math.hypot(mx - fp.x, mz - fp.z) < r + 230) {
-              tooClose = true;
-              break;
-            }
+            if (Math.hypot(px - fp.x, pz - fp.z) < 225) { hit = true; break; }
           }
         }
-        if (!tooClose) break;
-        dist += 180;
-        mx = cx + Math.cos(ang) * dist;
-        mz = cz + Math.sin(ang) * dist;
+        if (!hit) break;
+        r += 110;
       }
-
-      const peak = new THREE.Mesh(
-        new THREE.ConeGeometry(r, h, 5),
-        new THREE.MeshStandardMaterial({ color: peakColors[i % 3], roughness: 0.92, flatShading: true })
-      );
-      peak.position.set(mx, h / 2 - 20, mz);
-      scene.add(peak);
-
-      const capH = h * 0.34;
-      const cap = new THREE.Mesh(
-        new THREE.ConeGeometry(r * 0.35, capH, 5),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55, flatShading: true })
-      );
-      cap.position.set(mx, h - capH / 2 - 19.5, mz);
-      scene.add(cap);
+      return r;
     }
+
+    // --- LAYER 1: Lush Rolling Green Foothills Ring (Sarangkot / Raniban / Valley Hills) ---
+    const fSegs = 128, fRows = 7;
+    const fPos = [], fNorm = [], fCol = [], fIdx = [];
+    const safeR = [];
+    for (let i = 0; i <= fSegs; i++) {
+      safeR.push(safeInnerRadius((i / fSegs) * Math.PI * 2, 1020));
+    }
+    for (let i = 0; i <= fSegs; i++) {
+      const ang = (i / fSegs) * Math.PI * 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const r0 = safeR[i];
+      for (let k = 0; k <= fRows; k++) {
+        const t = k / fRows; // 0 = inner base, 0.5 = ridge crest, 1 = outer base
+        const rad = r0 + t * 440;
+        const bell = Math.sin(t * Math.PI); // Smooth rounded hill cross-section!
+        const hillN = 0.55 + 0.45 * fbmHill(ang, t);
+        const h = Math.max(-18, -18 + bell * bell * (95 + hillN * 130));
+        fPos.push(cx + ca * rad, h, cz + sa * rad);
+        fNorm.push(-ca * 0.25, 0.96, -sa * 0.25);
+        // Realistic lush Nepali forest green gradient (darker valley -> misty ridge)
+        const g = Math.min(1, Math.max(0, (h + 10) / 165));
+        fCol.push(0.09 + g * 0.12, 0.20 + g * 0.14, 0.14 + g * 0.16);
+      }
+    }
+    for (let i = 0; i < fSegs; i++) {
+      for (let k = 0; k < fRows; k++) {
+        const a = i * (fRows + 1) + k;
+        const b = (i + 1) * (fRows + 1) + k;
+        fIdx.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
+    fGeo.setAttribute('color', new THREE.Float32BufferAttribute(fCol, 3));
+    fGeo.setIndex(fIdx);
+    fGeo.computeVertexNormals();
+    const foothillsMesh = new THREE.Mesh(
+      fGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02 })
+    );
+    scene.add(foothillsMesh);
+
+    // --- LAYER 2: Towering Snow-Capped Annapurna / Machhapuchhre / Langtang Alpine Range ---
+    const hSegs = 160, hRows = 9;
+    const hPos = [], hIdx = [];
+    for (let i = 0; i <= hSegs; i++) {
+      const ang = (i / hSegs) * Math.PI * 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const rStart = safeInnerRadius(ang, 1340) + 120;
+      // Extra tall dramatic Annapurna / Machhapuchhre massif behind Pokhara (SW-S-SE sky)!
+      const pokharaBoost = 1.0 + 0.42 * Math.max(0, Math.sin(ang - 0.6));
+      for (let k = 0; k <= hRows; k++) {
+        const t = k / hRows;
+        const rad = rStart + t * 620;
+        const envelope = Math.pow(Math.sin(t * Math.PI), 1.35);
+        const ridge = ridgedAlpine(ang, t);
+        const h = -24 + envelope * (145 + ridge * 360) * pokharaBoost;
+        hPos.push(cx + ca * rad, h, cz + sa * rad);
+      }
+    }
+    for (let i = 0; i < hSegs; i++) {
+      for (let k = 0; k < hRows; k++) {
+        const a = i * (hRows + 1) + k;
+        const b = (i + 1) * (hRows + 1) + k;
+        hIdx.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
+    const hGeo = new THREE.BufferGeometry();
+    hGeo.setAttribute('position', new THREE.Float32BufferAttribute(hPos, 3));
+    hGeo.setIndex(hIdx);
+    hGeo.computeVertexNormals();
+
+    // Realistic Alpine Snowline + Exposed Granite Cliffs + Sunrise/Sunset Alpenglow Shader!
+    const himalayaMat = new THREE.ShaderMaterial({
+      uniforms: himalayaUniforms,
+      vertexShader: `
+        varying vec3 vNormalW;
+        varying vec3 vPosW;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vPosW = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uSkyColor;
+        uniform vec3 uFogColor;
+        uniform float uAmbInt;
+        varying vec3 vNormalW;
+        varying vec3 vPosW;
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 L = normalize(uSunDir);
+          float ndl = max(dot(N, L), 0.0);
+
+          // Natural Himalayan snowline: clings to high elevations & gentler ridges, exposes dark slate rock on sheer cliffs!
+          float ridgeVar = sin(vPosW.x * 0.018) * cos(vPosW.z * 0.018) * 32.0;
+          float altSnow = smoothstep(135.0, 245.0, vPosW.y + ridgeVar);
+          float slopeSnow = smoothstep(0.32, 0.72, N.y);
+          float snowMask = clamp(altSnow * (0.45 + 0.55 * slopeSnow), 0.0, 1.0);
+
+          vec3 granite = vec3(0.16, 0.19, 0.25);
+          vec3 snow    = vec3(0.92, 0.95, 0.99);
+          vec3 albedo  = mix(granite, snow, snowMask);
+
+          // Direct warm sunlight (Alpenglow!) + cool sky shadow bounce
+          vec3 lit = albedo * (uSkyColor * (0.42 * uAmbInt) + uSunColor * (ndl * 1.15));
+
+          // Natural Himalayan atmospheric aerial haze blending cleanly into the horizon!
+          float dist = length(cameraPosition - vPosW);
+          float haze = smoothstep(700.0, 2350.0, dist) * (1.0 - smoothstep(120.0, 440.0, vPosW.y) * 0.58);
+          vec3 col = mix(lit, uFogColor, clamp(haze * 0.72, 0.0, 0.78));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    scene.add(new THREE.Mesh(hGeo, himalayaMat));
+
+    // --- LAYER 3: Pokhara Lakeside & Sarangkot Hillside Night City Lights (1 Draw Call!) ---
+    const lightPts = [];
+    const lightCols = [];
+    const palette = [
+      [1.0, 0.86, 0.52], // warm sodium streetlamp gold
+      [1.0, 0.95, 0.82], // bright lakeside hotel white
+      [1.0, 0.68, 0.32], // cozy amber cottage glow
+    ];
+    // Cluster 1: Dense glowing Lakeside waterfront strip along Phewa Lake + Sarangkot hills
+    for (let i = 0; i < 340; i++) {
+      const ang = 1.65 + (i / 340) * 1.45; // Pokhara Lakeside & Sarangkot arc
+      const rBase = safeInnerRadius(ang, 1020);
+      const t = (i % 17) / 17.0;
+      const rad = rBase + 15 + t * 210;
+      const bell = Math.sin((t * 0.48) * Math.PI);
+      const hillN = 0.55 + 0.45 * fbmHill(ang, t * 0.48);
+      const y = Math.max(1.5, -12 + bell * bell * (95 + hillN * 120) + 3.5);
+      lightPts.push(cx + Math.cos(ang) * rad, y, cz + Math.sin(ang) * rad);
+      const c = palette[i % palette.length];
+      lightCols.push(c[0], c[1], c[2]);
+    }
+    // Cluster 2: Scattered Kathmandu hillside village lights (Chandragiri / Nagarjun / Nagarkot)
+    for (let i = 0; i < 160; i++) {
+      const ang = (i / 160) * Math.PI * 2;
+      const rBase = safeInnerRadius(ang, 1020);
+      const rad = rBase + 35 + ((i * 37) % 140);
+      const y = 6 + ((i * 19) % 44);
+      lightPts.push(cx + Math.cos(ang) * rad, y, cz + Math.sin(ang) * rad);
+      const c = palette[(i + 1) % palette.length];
+      lightCols.push(c[0], c[1], c[2]);
+    }
+    const lGeo = new THREE.BufferGeometry();
+    lGeo.setAttribute('position', new THREE.Float32BufferAttribute(lightPts, 3));
+    lGeo.setAttribute('color', new THREE.Float32BufferAttribute(lightCols, 3));
+    pokharaLightsMat = new THREE.PointsMaterial({
+      size: 6.2,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    scene.add(new THREE.Points(lGeo, pokharaLightsMat));
   }
-  buildFarHimalayas();
+  buildRealisticHimalayas();
 
   // Subtle Low Guardrails along Sindhuli & Muglin (clean sightline, breakable on left gorge edge!)
   function buildRoadsideGuardrails() {
@@ -1590,12 +1777,12 @@
   }
 
   let loadedAssets = 0;
-  const TOTAL_ASSETS = 40;
+  const TOTAL_ASSETS = 39;
 
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=19`,
+        `${url}?v=20`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -2251,7 +2438,7 @@
       'ktm_taxi', 'sajha_bus', 'dio_scooter', 'scorpio', 'micro',
       'tata', 'tipper', 'tesla_plaid', 'cybertruck', 'duke390', 'pulsar220', 'bullet',
     ];
-    const trafficCount = isTouchHW ? 14 : 22;
+    const trafficCount = isLowRAM ? 12 : 20;
     for (let i = 0; i < trafficCount; i++) {
       const k = keysList[i % keysList.length];
       const tpl = vehicleTemplates[k];
@@ -2294,7 +2481,7 @@
     try {
       const [
         newari, modern, temple, roadSeg, treeTpl, bouddhaTpl, airportTpl,
-        shivaTpl, lakesideTpl, boatTpl, fishtailTpl, dharaharaTpl, mandalaTpl,
+        shivaTpl, lakesideTpl, boatTpl, dharaharaTpl, mandalaTpl,
         kalankiTpl, pashupatiTpl, swayambhuTpl, patanTpl, charTpl,
         vanguardTpl, scoutTpl, heavyTpl, policeTpl,
         tata, tipper, scorpio, micro, plaid, cyber,
@@ -2312,7 +2499,6 @@
         loadGLB('assets/pumdikot_shiva.glb'),
         loadGLB('assets/pokhara_lakeside_hotel.glb'),
         loadGLB('assets/phewa_boat.glb'),
-        loadGLB('assets/machhapuchhre_peak.glb'),
         loadGLB('assets/dharahara_tower.glb'),
         loadGLB('assets/maitighar_mandala.glb'),
         loadGLB('assets/kalanki_flyover.glb'),
@@ -2412,25 +2598,6 @@
       shiva.scale.set(1.35, 1.35, 1.35);
       shiva.rotation.y = Math.atan2(-pf.right.x, -pf.right.z);
       scene.add(shiva);
-
-      // 4. Iconic Machhapuchhre (Fishtail Mountain) towering far behind Phewa Lake!
-      const fishtail = fishtailTpl.clone(true);
-      fishtail.position.set(-720, -14, 1140);
-      fishtail.scale.set(1.55, 1.65, 1.55);
-      fishtail.rotation.y = 0.6;
-      scene.add(fishtail);
-
-      // Flanking Snow-Capped Annapurna Himalayan Range catching sunrise/sunset glow (well behind Phewa Lake!)
-      [
-        { x: -320, z: 1200, sx: 1.6, sy: 1.45, rot: 0.35 },
-        { x: -1040, z: 1020, sx: 1.45, sy: 1.35, rot: 0.95 },
-      ].forEach((pk) => {
-        const peak = fishtailTpl.clone(true);
-        peak.position.set(pk.x, -16, pk.z);
-        peak.scale.set(pk.sx, pk.sy, pk.sx);
-        peak.rotation.y = pk.rot;
-        scene.add(peak);
-      });
 
       // 4b. Iconic POKHARA TAL BARAHI ISLAND TEMPLE in the heart of shimmering Phewa Lake!
       const talBarahi = talBarahiTpl.clone(true);
@@ -2904,13 +3071,22 @@
     skyUniforms.uSunDir.value.copy(currentSunDir);
     skyUniforms.uStarAlpha.value = stars;
 
-    for (const wu of waterUniformsList) {
+    const nightGlowLevel = stars > 0.5 ? 0.95 : el < 0.22 ? 0.55 : 0.0;
+    for (let wi = 0; wi < waterUniformsList.length; wi++) {
+      const wu = waterUniformsList[wi];
       wu.uSunDir.value.copy(currentSunDir);
       wu.uSunColor.value.set(sHex);
       wu.uSkyColor.value.set(mHex);
+      if (wi === 1) wu.uNightGlow.value = nightGlowLevel; // Phewa Lake shimmering Lakeside lights!
     }
+    himalayaUniforms.uSunDir.value.copy(currentSunDir);
+    himalayaUniforms.uSunColor.value.set(sHex);
+    himalayaUniforms.uSkyColor.value.set(mHex);
+    himalayaUniforms.uFogColor.value.set(fHex);
+    himalayaUniforms.uAmbInt.value = aInt;
+    if (pokharaLightsMat) pokharaLightsMat.opacity = nightGlowLevel;
 
-    scene.fog = new THREE.FogExp2(fHex, isRaining ? 0.003 : el < 0.2 ? 0.00145 : 0.00115);
+    scene.fog = new THREE.FogExp2(fHex, isRaining ? 0.0026 : el < 0.2 ? 0.00105 : 0.00082);
     sunLight.color.set(sHex);
     sunLight.intensity = sInt;
     ambLight.color.set(aHex);

@@ -1940,7 +1940,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=21`,
+        `${url}?v=22`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -4244,25 +4244,82 @@
       drawPath(routePts, 4.5, '#e879f9');
     }
 
-    // All Landmarks & Chowk Pins
-    wmCtx.font = 'bold 11px sans-serif';
+    // Subtle Geographic Region Watermarks & Compass Header (Instant Visual Clarity!)
     wmCtx.textAlign = 'center';
+    wmCtx.textBaseline = 'middle';
+    wmCtx.font = '800 13px "Segoe UI", sans-serif';
+    wmCtx.fillStyle = 'rgba(226, 232, 240, 0.16)';
+    [
+      [-1030, -345, 'ANNAPURNA · MACHHAPUCHHRE ↑'],
+      [15, -355, 'NORTH HIMALAYAS ↑'],
+      [-1030, -100, 'POKHARA VALLEY'],
+      [-640, -145, 'MUGLIN GORGE'],
+      [10, -20, 'KATHMANDU VALLEY'],
+      [685, 425, 'SINDHULI · BP HWY'],
+    ].forEach(([rx, rz, txt]) => {
+      const [sx, sy] = toScreen(rx, rz);
+      wmCtx.fillText(txt, sx, sy);
+    });
+
+    // Subtle Italic Water Labels (Phewa Lake, Trishuli, Sunkoshi, Bagmati)
+    wmCtx.font = 'italic 600 10px "Segoe UI", sans-serif';
+    wmCtx.fillStyle = 'rgba(147, 197, 253, 0.78)';
+    [
+      [-1185, -175, 'Phewa Lake'],
+      [-600, -82, 'Trishuli River'],
+      [815, 292, 'Sunkoshi River'],
+      [145, 76, 'Bagmati'],
+    ].forEach(([wx, wz, lbl]) => {
+      const [sx, sy] = toScreen(wx, wz);
+      wmCtx.fillText(lbl, sx, sy);
+    });
+
+    // Clean, Subtle Full Place Names on Map (No Confusing 3-Letter Codes!)
+    const MAP_CLEAN_NAMES = {
+      koteshwor: ['Koteshwor', 24, 10],
+      airport: ['Airport (TIA)', 38, -4],
+      gaushala: ['Pashupati', 34, -4],
+      chabahil: ['Chabahil', 24, -10],
+      bouddha: ['Bouddha Stupa', 0, -13],
+      maharajgunj: ['Maharajgunj', 0, -12],
+      balaju: ['Balaju', -26, -10],
+      swayambhu: ['Swayambhu', -36, 0],
+      kalanki: ['Kalanki', -28, 12],
+      satdobato: ['Satdobato', 0, 14],
+      dharahara: ['Dharahara', -24, 12],
+      basantapur: ['Basantapur', -34, -9],
+      maitighar: ['Maitighar', 28, 4],
+      patan: ['Patan Durbar', 34, 6],
+      muglin: ['Muglin', 0, 15],
+      pokhara: ['Pokhara Lakeside', 52, -4],
+      peace_pagoda: ['Peace Pagoda', 38, 12],
+      pumdikot: ['Pumdikot Shiva', 0, 15],
+      dhulikhel: ['Dhulikhel', 0, -13],
+      sindhuli: ['Sindhuli Hairpins', 0, 16],
+    };
+
+    wmCtx.font = '600 10.5px "Segoe UI", sans-serif';
+    wmCtx.textAlign = 'center';
+    wmCtx.textBaseline = 'middle';
     for (const d of MAP_DESTINATIONS) {
       const pos = d.getPos();
       if (!pos) continue;
       const [cx, cy] = toScreen(pos.x, pos.z);
+      const info = MAP_CLEAN_NAMES[d.id] || [d.en, 0, -11];
+      const [label, dx, dy] = info;
+
+      // Crisp subtle map pin dot
       wmCtx.fillStyle = '#0f172a';
-      wmCtx.beginPath();
-      wmCtx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-      wmCtx.fill();
+      wmCtx.beginPath(); wmCtx.arc(cx, cy, 4, 0, Math.PI * 2); wmCtx.fill();
       wmCtx.fillStyle = '#f8fafc';
-      wmCtx.beginPath();
-      wmCtx.arc(cx, cy, 2.5, 0, Math.PI * 2);
-      wmCtx.fill();
-      wmCtx.fillStyle = 'rgba(10, 15, 24, 0.82)';
-      wmCtx.fillRect(cx - 24, cy - 18, 48, 13);
-      wmCtx.fillStyle = '#fde68a';
-      wmCtx.fillText(d.short, cx, cy - 8);
+      wmCtx.beginPath(); wmCtx.arc(cx, cy, 2.1, 0, Math.PI * 2); wmCtx.fill();
+
+      // Subtle dark outline + clean readable name (no blocky boxes!)
+      wmCtx.lineWidth = 3;
+      wmCtx.strokeStyle = 'rgba(10, 15, 24, 0.88)';
+      wmCtx.strokeText(label, cx + dx, cy + dy);
+      wmCtx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+      wmCtx.fillText(label, cx + dx, cy + dy);
     }
 
     // Purple GPS Waypoint Pin
@@ -4438,6 +4495,23 @@
     for (const rPts of radarExtraPtsList) {
       drawRadarPoly(rPts, Math.max(5.5, 11 * zoom), '#0c1117');
       drawRadarPoly(rPts, Math.max(3.5, 7.5 * zoom), '#6d7b89');
+    }
+
+    // Subtle Nearby Place Names directly on the Rotating GTA Radar!
+    mmCtx.font = '600 8px "Segoe UI", sans-serif';
+    mmCtx.textAlign = 'center';
+    mmCtx.textBaseline = 'middle';
+    mmCtx.lineWidth = 2.4;
+    mmCtx.strokeStyle = 'rgba(8, 12, 20, 0.85)';
+    for (const d of MAP_DESTINATIONS) {
+      const pos = d.getPos();
+      if (!pos) continue;
+      const [lx, ly] = toRadar(pos.x, pos.z);
+      if (lx < 22 || lx > W - 22 || ly < 12 || ly > H - 12) continue;
+      const shortLbl = d.en.split('·')[0].trim();
+      mmCtx.strokeText(shortLbl, lx, ly - 8);
+      mmCtx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+      mmCtx.fillText(shortLbl, lx, ly - 8);
     }
 
     // Active Purple GTA GPS Route Line + Turn-by-Turn Navigation!

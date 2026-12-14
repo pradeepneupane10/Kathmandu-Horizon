@@ -432,6 +432,9 @@
   const GEAR_RATIOS = [0.0, 0.2, 0.37, 0.54, 0.72, 0.88, 1.15];
   const CAM_MODES = ['CHASE', 'FAR', 'COCKPIT'];
 
+  // === TRUE NEPAL COMPASS SUNLIGHT (-Z = NORTH, +Z = SOUTH, +X = EAST, -X = WEST) ===
+  // Sun rises due EAST (+X), arcs across the SOUTHERN sky (Nepal 27.7°N!), sets due WEST (-X),
+  // casting blazing golden Alpenglow directly onto the NORTHERN Snow-Capped Himalayas!
   const TIME_PRESETS = {
     sunrise: {
       label: 'SUNRISE',
@@ -440,13 +443,13 @@
       horizon: 0xffb86c,
       fog: 0xd48e76,
       sunColor: 0xffc680,
-      sunInt: 2.35,
+      sunInt: 2.4,
       ambColor: 0xf4b698,
       ambGround: 0x352c28,
-      ambInt: 1.25,
-      sunAz: 1.15,
+      ambInt: 1.28,
+      sunAz: 1.72,  // East-South-East (+X, +0.15Z) — true Himalayan sunrise!
       sunEl: 0.14,
-      stars: 0.18,
+      stars: 0.16,
       cloudTint: 0xffd2a6,
     },
     day: {
@@ -456,12 +459,12 @@
       horizon: 0xcbe8ff,
       fog: 0x9ec8e6,
       sunColor: 0xfff7e4,
-      sunInt: 2.5,
+      sunInt: 2.55,
       ambColor: 0xc8e4ff,
       ambGround: 0x3d4a36,
-      ambInt: 1.4,
-      sunAz: 0.65,
-      sunEl: 0.72,
+      ambInt: 1.42,
+      sunAz: 2.88,  // High Southern-sky noon sun illuminating Northern Himalayas!
+      sunEl: 0.78,
       stars: 0.0,
       cloudTint: 0xffffff,
     },
@@ -472,12 +475,12 @@
       horizon: 0xff7b38,
       fog: 0x7d3a4f,
       sunColor: 0xff8c42,
-      sunInt: 2.35,
+      sunInt: 2.4,
       ambColor: 0xd98492,
       ambGround: 0x261d24,
-      ambInt: 1.2,
-      sunAz: -1.15,
-      sunEl: 0.11,
+      ambInt: 1.24,
+      sunAz: -1.72, // West-South-West (-X, +0.15Z) — true sunset over Phewa Lake!
+      sunEl: 0.12,
       stars: 0.28,
       cloudTint: 0xff9b66,
     },
@@ -488,12 +491,12 @@
       horizon: 0x172b52,
       fog: 0x0d1730,
       sunColor: 0x8eb4ff,
-      sunInt: 0.9,
+      sunInt: 0.92,
       ambColor: 0x3b5285,
       ambGround: 0x111520,
-      ambInt: 0.95,
-      sunAz: -0.5,
-      sunEl: 0.36,
+      ambInt: 0.98,
+      sunAz: -2.4,
+      sunEl: 0.42,
       stars: 0.95,
       cloudTint: 0x334c78,
     },
@@ -890,60 +893,35 @@
   }
 
   // =========================================================================
-  // === STRICTLY NON-INTERSECTING OPEN-WORLD NEPAL LOOP:
-  // === KATHMANDU -> MUGLIN -> POKHARA LAKESIDE -> PUMDIKOT SHIVA -> SINDHULI
+  // === TRUE GEOGRAPHICALLY ACCURATE NEPAL OPEN-WORLD ROAD NETWORK!
+  // === Compass: -Z = NORTH, +Z = SOUTH, +X = EAST, -X = WEST
+  // === Elevations: Kathmandu 14.0m (1,400m), Pokhara 8.2m (822m), Muglin 3.0m (260m),
+  // ===             Nagdhunga 23m, Dhulikhel 21m, Sindhuli 28m, Pumdikot 34m!
   // =========================================================================
+  const KTM_Y = 14.0;
   const controlPts = [
-    // KATHMANDU RING ROAD (Flat valley floor y = 0.46m — ZERO floating buildings!)
-    new THREE.Vector3(230, 0.46, 220),    // Koteshwor Chowk (SE)
-    new THREE.Vector3(295, 0.46, 55),     // Tinkune / Tribhuvan Intl Airport (E)
-    new THREE.Vector3(260, 0.46, -155),   // Chabahil / Bouddha Stupa (NE)
-    new THREE.Vector3(65, 0.46, -285),    // Maharajgunj Chowk (N)
-    new THREE.Vector3(-175, 0.46, -200),  // Balaju / Samakhusi (NW)
-    new THREE.Vector3(-305, 0.46, -15),   // Swayambhu Chowk (W)
-    new THREE.Vector3(-275, 0.46, 170),   // Kalanki Chowk (SW)
-
-    // PRITHVI HIGHWAY — MUGLIN CLIFFSIDE & TRISHULI RIVER
-    new THREE.Vector3(-420, 6.0, 275),   // Thankot / Muglin Gorge Entry
-    new THREE.Vector3(-560, 7.0, 385),   // Muglin Cliffside (Trishuli River left)
-
-    // POKHARA VALLEY — LAKESIDE PHEWA LAKE & PUMDIKOT HILLY SHIVA CLIMB!
-    new THREE.Vector3(-545, 2.0, 560),   // Pokhara Lakeside Promenade (Phewa Lake left!)
-    new THREE.Vector3(-360, 2.0, 650),   // Phewa Lakeside Curve (Boats + Machhapuchhre view!)
-    new THREE.Vector3(-185, 14.0, 600),  // Pumdikot Hilly Switchback Climb
-    new THREE.Vector3(-45, 25.0, 515),   // Pumdikot Summit (Lord Shiva Statue!)
-    new THREE.Vector3(145, 2.5, 415),    // Descent to Satdobato / Lalitpur
-
-    // BP HIGHWAY — SINDHULI SMOOTH MOUNTAIN CURVES + SUNKOSHI RIVER VIEW
-    new THREE.Vector3(365, 9.0, 435),    // Suryabinayak Climb
-    new THREE.Vector3(545, 16.5, 365),   // Sindhuli River Valley Curve 1
-    new THREE.Vector3(620, 22.0, 210),   // Sindhuli Summit Sweep
-    new THREE.Vector3(495, 13.0, 145),   // Smooth Descent to Jadibuti
-    new THREE.Vector3(365, 4.5, 225),    // Jadibuti -> Koteshwor Merge
+    // COMPLETE TRUE 27 km KATHMANDU–LALITPUR RING ROAD (Counter-Clockwise from Koteshwor!)
+    new THREE.Vector3(235, KTM_Y, 160),   // Koteshwor Chowk (SE)
+    new THREE.Vector3(275, KTM_Y, 45),    // Tinkune / Tribhuvan Intl Airport (E)
+    new THREE.Vector3(275, KTM_Y, -70),   // Gaushala / Pashupatinath (E)
+    new THREE.Vector3(220, KTM_Y, -185),  // Chabahil / Bouddha Turn (NE)
+    new THREE.Vector3(55,  KTM_Y, -265),  // Maharajgunj Chowk (N)
+    new THREE.Vector3(-105, KTM_Y, -230), // Gongabu / Samakhusi New Bus Park (NNW)
+    new THREE.Vector3(-225, KTM_Y, -135), // Balaju / Machhapokhari (NW)
+    new THREE.Vector3(-275, KTM_Y, -15),  // Swayambhu Chowk (W)
+    new THREE.Vector3(-245, KTM_Y, 130),  // Kalanki Chowk (SW — Prithvi Hwy Junction!)
+    new THREE.Vector3(-155, KTM_Y, 235),  // Balkhu / Bagmati Exit (SSW)
+    new THREE.Vector3(35,  KTM_Y, 270),   // Satdobato / Lalitpur (S — ON Ring Road!)
+    new THREE.Vector3(165, KTM_Y, 235),   // Gwarko (SSE -> Koteshwor!)
   ];
 
   const roadCurve = new THREE.CatmullRomCurve3(controlPts, true, 'catmullrom', 0.45);
-  const ROAD_SAMPLES = 760;
-  const ROAD_HALF_W = 7.4;
+  const ROAD_SAMPLES = 480;
+  const ROAD_HALF_W = 7.6;
   const SHOULDER_HALF_W = 11.8;
-  const RIVER_LEVEL_Y = -10.5;
-  const PHEWA_LEVEL_Y = -0.8;
-
-  // Real Nepal Chowks & Highway Landmarks (including Pokhara Lakeside & Pumdikot Shiva!)
-  const CHOWKS = [
-    { id: 'koteshwor',   u: 0.00, en: 'KOTESHWOR CHOWK',      np: 'कोटेश्वर चोक',       short: 'KTM', region: 'kathmandu' },
-    { id: 'airport',     u: 0.05, en: 'TRIBHUVAN AIRPORT',    np: 'त्रिभुवन विमानस्थल',  short: 'TIA', region: 'kathmandu' },
-    { id: 'chabahil',    u: 0.11, en: 'CHABAHIL · BOUDDHA',   np: 'चाबहिल · बौद्ध',      short: 'BDU', region: 'kathmandu' },
-    { id: 'maharajgunj', u: 0.17, en: 'MAHARAJGUNJ CHOWK',    np: 'महाराजगञ्ज चोक',      short: 'MHJ', region: 'kathmandu' },
-    { id: 'balaju',      u: 0.23, en: 'BALAJU · SAMAKHUSI',   np: 'बालाजु · सामाखुसी',    short: 'BLJ', region: 'kathmandu' },
-    { id: 'swayambhu',   u: 0.29, en: 'SWAYAMBHU CHOWK',      np: 'स्वयम्भू चोक',        short: 'SWY', region: 'kathmandu' },
-    { id: 'kalanki',     u: 0.34, en: 'KALANKI CHOWK',        np: 'कलंकी चोक',           short: 'KLK', region: 'kathmandu' },
-    { id: 'muglin',      u: 0.44, en: 'MUGLIN · TRISHULI',    np: 'मुग्लिन · त्रिशूली',   short: 'MGL', region: 'muglin' },
-    { id: 'pokhara',     u: 0.54, en: 'POKHARA LAKESIDE',     np: 'पोखरा लेकसाइड',        short: 'PKR', region: 'pokhara' },
-    { id: 'pumdikot',    u: 0.65, en: 'PUMDIKOT · LORD SHIVA',np: 'पुम्दीकोट · महादेव',   short: 'PMD', region: 'pokhara' },
-    { id: 'satdobato',   u: 0.74, en: 'SATDOBATO · LALITPUR', np: 'सातदोबाटो · ललितपुर',  short: 'STB', region: 'kathmandu' },
-    { id: 'sindhuli',    u: 0.86, en: 'SINDHULI BP HIGHWAY',  np: 'सिन्धुली राजमार्ग',    short: 'SND', region: 'sindhuli' },
-  ];
+  const RIVER_LEVEL_Y = 0.2;    // Trishuli / Muglin & Sunkoshi River gorges (well below Kathmandu 14m!)
+  const PHEWA_LEVEL_Y = 7.2;    // Pokhara Phewa Lake (~742m, just below Lakeside 8.2m!)
+  const BAGMATI_Y = 12.1;       // Kathmandu Bagmati & Bishnumati Rivers
 
   const roadFrames = [];
   const upVec = new THREE.Vector3(0, 1, 0);
@@ -952,42 +930,174 @@
     const pos = roadCurve.getPointAt(u);
     const tangent = roadCurve.getTangentAt(u).normalize();
     const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
-    const region =
-      u >= 0.38 && u < 0.49 ? 'muglin' :
-      u >= 0.49 && u < 0.71 ? 'pokhara' :
-      u >= 0.78 ? 'sindhuli' : 'kathmandu';
-    roadFrames.push({ u, pos, tangent, right, region });
+    roadFrames.push({ u, pos, tangent, right, region: 'kathmandu' });
   }
 
-  // Compute nearest Chowk for any spline u
-  function getNearestChowk(u) {
+  // === REAL INTERCONNECTED NEPAL HIGHWAYS & CENTRAL KATHMANDU BOULEVARDS ===
+  const EXTRA_ROAD_DEFS = [
+    // 1. PRITHVI HIGHWAY: Kalanki (SW) -> Nagdhunga Pass (23m) -> Naubise -> Kurintar/Manakamana -> Muglin Gorge (3.0m, WNW!) -> Pokhara Lakeside (8.2m, N-S East Shore!) -> World Peace Pagoda (21m) -> Pumdikot Shiva (34m, SW of Phewa!)
+    {
+      id: 'prithvi',
+      name: 'PRITHVI HIGHWAY · MUGLIN–POKHARA',
+      np: 'पृथ्वी राजमार्ग · मुग्लिन–पोखरा',
+      yBias: 0.06,
+      isHighway: true,
+      segs: 320,
+      pts: [
+        new THREE.Vector3(-245, KTM_Y, 130),  // Kalanki Junction (SW KTM)
+        new THREE.Vector3(-345, 23.0, 115),   // Thankot / Nagdhunga Pass (HIGH!)
+        new THREE.Vector3(-445, 13.5, 65),    // Naubise Descent
+        new THREE.Vector3(-545, 7.2, 20),     // Malekhu / Trishuli Valley
+        new THREE.Vector3(-625, 4.4, -15),    // Kurintar (Manakamana Cable Car!)
+        new THREE.Vector3(-705, 3.2, -55),    // Muglin Trishuli–Marsyangdi Gorge (WNW, 260m!)
+        new THREE.Vector3(-815, 5.2, -95),    // Aanbu Khaireni / Dumre (Marsyangdi!)
+        new THREE.Vector3(-915, 7.6, -110),   // Prithvi Chowk / Pokhara Entry
+        new THREE.Vector3(-965, 8.2, -115),   // Damside (South Pokhara Lakeside)
+        new THREE.Vector3(-975, 8.2, -180),   // Barahi Ghat · Pokhara Lakeside (East Shore, Lake WEST!)
+        new THREE.Vector3(-985, 8.2, -255),   // Hallan Chowk · North Lakeside (North = Annapurna!)
+        new THREE.Vector3(-1035, 11.5, -285), // Pame / Sarangkot Foothill Turn
+        new THREE.Vector3(-1085, 19.5, -245), // Sarangkot Paragliding Ridge Viewpoint (NW!)
+        new THREE.Vector3(-1065, 21.5, -65),  // Anadu Hill · World Peace Pagoda (South of Phewa!)
+        new THREE.Vector3(-1140, 34.0, 20),   // Pumdikot Summit · Lord Shiva Statue (SW Ridge!)
+      ],
+    },
+    // 2. BP HIGHWAY: Koteshwor -> Jadibuti -> Suryabinayak -> Dhulikhel (21m) -> Sunkoshi River Valley (6.5m) -> Stacked Sindhuli Gadhi Serpent Hairpins (28m, ESE!)
+    {
+      id: 'bp',
+      name: 'BP HIGHWAY · DHULIKHEL–SINDHULI',
+      np: 'बीपी राजमार्ग · धुलिखेल–सिन्धुली',
+      yBias: 0.06,
+      isHighway: true,
+      segs: 240,
+      pts: [
+        new THREE.Vector3(235, KTM_Y, 160),   // Koteshwor Junction
+        new THREE.Vector3(315, KTM_Y, 175),   // Jadibuti -> Suryabinayak (Bhaktapur)
+        new THREE.Vector3(415, 18.5, 205),    // Sanga Pass (Kailashnath Ridge)
+        new THREE.Vector3(505, 21.0, 235),    // Dhulikhel Panoramic Ridge
+        new THREE.Vector3(605, 10.5, 285),    // Bhakunde Besi Descent
+        new THREE.Vector3(690, 6.5, 325),     // Nepalthok · Sunkoshi River Valley!
+        new THREE.Vector3(765, 12.0, 365),    // Khurkot Hairpin Base
+        new THREE.Vector3(730, 17.0, 405),    // Sindhuli Serpent Hairpin 1
+        new THREE.Vector3(805, 22.5, 435),    // Sindhuli Serpent Hairpin 2
+        new THREE.Vector3(755, 27.5, 475),    // Sindhuli Gadhi Summit Hairpin 3!
+        new THREE.Vector3(835, 28.5, 515),    // Sindhuli Bazar Overlook
+      ],
+    },
+    // 3. ARANIKO HIGHWAY (True East-West Central Kathmandu: Kalanki -> Tripureshwor -> Maitighar -> New Baneshwor -> Tinkune -> Koteshwor)
+    {
+      id: 'araniko',
+      name: 'ARANIKO HWY · NEW BANESHWOR',
+      np: 'अरनिको राजमार्ग · नयाँ बानेश्वर',
+      yBias: 0.08,
+      isHighway: false,
+      segs: 90,
+      pts: [
+        new THREE.Vector3(-245, KTM_Y, 130),  // Kalanki
+        new THREE.Vector3(-105, KTM_Y, 105),  // Tripureshwor
+        new THREE.Vector3(35,  KTM_Y, 95),    // Maitighar Mandala Roundabout
+        new THREE.Vector3(145, KTM_Y, 118),   // New Baneshwor (Parliament / BICC)
+        new THREE.Vector3(235, KTM_Y, 160),   // Koteshwor
+      ],
+    },
+    // 4. DURBAR MARG – PATAN AXIS (True North-South: Maharajgunj -> Lazimpat -> Narayanhiti -> Tundikhel -> Maitighar -> Thapathali Bagmati Bridge -> Pulchowk -> Patan Durbar -> Satdobato!)
+    {
+      id: 'durbar',
+      name: 'DURBAR MARG · PULCHOWK–PATAN',
+      np: 'दरबारमार्ग · पुल्चोक–पाटन',
+      yBias: 0.11,
+      isHighway: false,
+      segs: 100,
+      pts: [
+        new THREE.Vector3(55, KTM_Y, -265),   // Maharajgunj
+        new THREE.Vector3(38, KTM_Y, -165),   // Lazimpat
+        new THREE.Vector3(25, KTM_Y, -65),    // Durbar Marg (South of Narayanhiti Palace!)
+        new THREE.Vector3(25, KTM_Y, 20),     // Ratnapark / Tundikhel East
+        new THREE.Vector3(35, KTM_Y, 95),     // Maitighar Mandala
+        new THREE.Vector3(18, KTM_Y + 0.5, 138), // Thapathali Bagmati River Bridge!
+        new THREE.Vector3(8,  KTM_Y, 175),    // Pulchowk (SW of Maitighar!)
+        new THREE.Vector3(48, KTM_Y, 210),    // Patan Durbar / Lagankhel
+        new THREE.Vector3(35, KTM_Y, 270),    // Satdobato (Southern Ring Road!)
+      ],
+    },
+    // 5. SWAYAMBHU – BASANTAPUR – GAUSHALA – BOUDDHANATH STUPA ROAD
+    {
+      id: 'bouddha_rd',
+      name: 'BASANTAPUR · BOUDDHA MARG',
+      np: 'बसन्तपुर · बौद्ध मार्ग',
+      yBias: 0.14,
+      isHighway: false,
+      segs: 110,
+      pts: [
+        new THREE.Vector3(-275, KTM_Y, -15),  // Swayambhu Chowk
+        new THREE.Vector3(-125, KTM_Y, 22),   // Basantapur / Kathmandu Durbar Square
+        new THREE.Vector3(-35,  KTM_Y, 35),   // Sundhara / Dharahara Tower
+        new THREE.Vector3(25,   KTM_Y, 15),   // Ratnapark / Tundikhel
+        new THREE.Vector3(165,  KTM_Y, -35),  // Kamalpokhari / Gyaneshwor
+        new THREE.Vector3(275,  KTM_Y, -70),  // Gaushala / Pashupatinath Gate
+        new THREE.Vector3(220,  KTM_Y, -185), // Chabahil Chowk
+        new THREE.Vector3(315,  KTM_Y, -235), // Bouddhanath Stupa Road (Properly ENE off Ring Road!)
+      ],
+    },
+  ];
+
+  // Real Nepal Chowks & Landmarks anchored to their TRUE Geographic Road Frames!
+  const CHOWKS = [
+    { id: 'koteshwor',   u: 0.00, en: 'KOTESHWOR CHOWK',       np: 'कोटेश्वर चोक',        short: 'KTM', region: 'kathmandu' },
+    { id: 'airport',     u: 0.08, en: 'TRIBHUVAN AIRPORT',     np: 'त्रिभुवन विमानस्थल',   short: 'TIA', region: 'kathmandu' },
+    { id: 'gaushala',    u: 0.16, en: 'GAUSHALA · PASHUPATI',  np: 'गौशाला · पशुपतिनाथ',   short: 'PSH', region: 'kathmandu' },
+    { id: 'chabahil',    u: 0.25, en: 'CHABAHIL · BOUDDHA',    np: 'चाबहिल · बौद्ध',       short: 'BDU', region: 'kathmandu' },
+    { id: 'maharajgunj', u: 0.36, en: 'MAHARAJGUNJ CHOWK',     np: 'महाराजगञ्ज चोक',       short: 'MHJ', region: 'kathmandu' },
+    { id: 'balaju',      u: 0.54, en: 'BALAJU · GONGABU',      np: 'बालाजु · गोंगबु',      short: 'BLJ', region: 'kathmandu' },
+    { id: 'swayambhu',   u: 0.63, en: 'SWAYAMBHU CHOWK',       np: 'स्वयम्भू चोक',         short: 'SWY', region: 'kathmandu' },
+    { id: 'kalanki',     u: 0.72, en: 'KALANKI UNDERPASS',     np: 'कलंकी अण्डरपास',       short: 'KLK', region: 'kathmandu' },
+    { id: 'satdobato',   u: 0.87, en: 'SATDOBATO · LALITPUR',  np: 'सातदोबाटो · ललितपुर',   short: 'STB', region: 'kathmandu' },
+    { id: 'muglin',      roadId: 'prithvi', t: 0.36, en: 'MUGLIN · TRISHULI GORGE', np: 'मुग्लिन · त्रिशूली',    short: 'MGL', region: 'muglin' },
+    { id: 'pokhara',     roadId: 'prithvi', t: 0.65, en: 'POKHARA LAKESIDE',        np: 'पोखरा लेकसाइड',          short: 'PKR', region: 'pokhara' },
+    { id: 'peace_pagoda',roadId: 'prithvi', t: 0.90, en: 'WORLD PEACE PAGODA',      np: 'शान्ति स्तुप · पोखरा',    short: 'WPP', region: 'pokhara' },
+    { id: 'pumdikot',    roadId: 'prithvi', t: 0.98, en: 'PUMDIKOT · LORD SHIVA',   np: 'पुम्दीकोट · महादेव',     short: 'PMD', region: 'pokhara' },
+    { id: 'dhulikhel',   roadId: 'bp',      t: 0.32, en: 'DHULIKHEL · BP HIGHWAY',  np: 'धुलिखेल · बीपी राजमार्ग', short: 'DHL', region: 'sindhuli' },
+    { id: 'sindhuli',    roadId: 'bp',      t: 0.84, en: 'SINDHULI SERPENT HAIRPINS',np: 'सिन्धुली घुम्ती मार्ग',  short: 'SND', region: 'sindhuli' },
+  ];
+
+  function getNearestChowk(posOrU) {
     let best = CHOWKS[0];
-    let bestD = 999;
+    let bestD = Infinity;
     for (const c of CHOWKS) {
-      let d = Math.abs(u - c.u);
-      if (d > 0.5) d = 1 - d;
-      if (d < bestD) {
-        bestD = d;
-        best = c;
+      if (posOrU && typeof posOrU === 'object' && c.worldPos) {
+        const d = Math.hypot(posOrU.x - c.worldPos.x, posOrU.z - c.worldPos.z);
+        if (d < bestD) { bestD = d; best = c; }
+      } else if (typeof posOrU === 'number' && c.u !== undefined) {
+        let d = Math.abs(posOrU - c.u);
+        if (d > 0.5) d = 1 - d;
+        if (d < bestD) { bestD = d; best = c; }
       }
     }
     return best;
   }
 
-  // === Real 3D Overhead Nepal Highway Chowk Gantry Signboards ===
+  // === Real 3D Overhead Nepal Highway Chowk Gantry Signboards (called after extraRoads build!) ===
   function buildChowkGantries() {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
     for (const c of CHOWKS) {
-      const idx = Math.floor(c.u * ROAD_SAMPLES) % ROAD_SAMPLES;
-      const f = roadFrames[idx];
+      let f = null;
+      if (c.roadId) {
+        const rd = extraRoads.find((r) => r.id === c.roadId);
+        if (rd && rd.frames.length) {
+          f = rd.frames[Math.min(rd.frames.length - 1, Math.floor(c.t * (rd.frames.length - 1)))];
+        }
+      } else {
+        const idx = Math.floor((c.u || 0) * ROAD_SAMPLES) % ROAD_SAMPLES;
+        f = roadFrames[idx];
+      }
+      if (!f) continue;
       c.worldPos = f.pos.clone();
+      c.frame = f;
       const angleY = Math.atan2(f.tangent.x, f.tangent.z);
 
       const g = new THREE.Group();
       g.position.copy(f.pos);
       g.rotation.y = angleY;
 
-      // Twin gantry steel pillars on road shoulders
       [-1, 1].forEach((side) => {
         const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 8.8, 8), poleMat);
         pillar.position.set(side * (ROAD_HALF_W + 1.4), 4.4, 0);
@@ -997,38 +1107,27 @@
       beam.position.set(0, 8.6, 0);
       g.add(beam);
 
-      // Authentic Nepal Green Highway Signboard with English + Devanagari place name
       const sc = document.createElement('canvas');
-      sc.width = 768;
-      sc.height = 192;
+      sc.width = 768; sc.height = 192;
       const sg = sc.getContext('2d');
       sg.fillStyle = c.region === 'sindhuli' ? '#0f4c81' : '#0a5c36';
       sg.fillRect(0, 0, 768, 192);
-      sg.strokeStyle = '#ffffff';
-      sg.lineWidth = 10;
-      sg.strokeRect(10, 10, 748, 172);
-      sg.fillStyle = '#fde047';
-      sg.font = 'bold 42px "Segoe UI", sans-serif';
-      sg.textAlign = 'center';
+      sg.strokeStyle = '#ffffff'; sg.lineWidth = 10; sg.strokeRect(10, 10, 748, 172);
+      sg.fillStyle = '#fde047'; sg.font = 'bold 40px "Segoe UI", sans-serif'; sg.textAlign = 'center';
       sg.fillText(`🇳🇵 ${c.en}`, 384, 78);
-      sg.fillStyle = '#ffffff';
-      sg.font = 'bold 40px "Segoe UI", sans-serif';
+      sg.fillStyle = '#ffffff'; sg.font = 'bold 38px "Segoe UI", sans-serif';
       sg.fillText(c.np, 384, 146);
 
-      const signTex = new THREE.CanvasTexture(sc);
-      const signMat = new THREE.MeshBasicMaterial({ map: signTex });
-      // Back-to-back boards so English + Nepali text is NEVER mirrored from either direction!
+      const signMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) });
       const boardF = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 2.7), signMat);
       boardF.position.set(0, 7.6, 0.08);
       const boardB = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 2.7), signMat);
       boardB.position.set(0, 7.6, -0.08);
       boardB.rotation.y = Math.PI;
       g.add(boardF, boardB);
-
       scene.add(g);
     }
   }
-  buildChowkGantries();
 
   // === Open-World Quest System & 3D Glowing Checkpoint Beacon ===
   const QUESTS = [
@@ -1107,15 +1206,18 @@
     questBarFill.style.width = '0%';
     if (q.targetChowk) {
       const c = getChowkById(q.targetChowk);
-      beaconGroup.visible = true;
-      beaconGroup.position.copy(c.worldPos);
+      if (c && c.worldPos) {
+        beaconGroup.visible = true;
+        beaconGroup.position.copy(c.worldPos);
+      }
     } else if (q.targetRegion === 'sindhuli') {
       const c = getChowkById('sindhuli');
-      beaconGroup.visible = true;
-      beaconGroup.position.copy(c.worldPos);
+      if (c && c.worldPos) {
+        beaconGroup.visible = true;
+        beaconGroup.position.copy(c.worldPos);
+      }
     }
   }
-  syncQuestBeacon();
 
   function completeCurrentQuest() {
     const q = QUESTS[activeQuestIdx % QUESTS.length];
@@ -1254,58 +1356,20 @@
     return mesh;
   }
 
-  // === Extra GTA-Style Interconnected Cross-City Boulevards inside Kathmandu Valley! ===
-  const EXTRA_ROAD_DEFS = [
-    {
-      name: 'NEW BANESHWOR · ARANIKO BLVD',
-      np: 'नयाँ बानेश्वर · मैतीघर',
-      yBias: 0.08,
-      pts: [
-        new THREE.Vector3(-275, 0.46, 170),  // Kalanki Junction
-        new THREE.Vector3(-125, 0.46, 132),  // Tripureshwor
-        new THREE.Vector3(10, 0.46, 115),    // Maitighar Mandala Roundabout
-        new THREE.Vector3(132, 0.46, 165),   // New Baneshwor
-        new THREE.Vector3(230, 0.46, 220),   // Koteshwor Junction
-      ],
-    },
-    {
-      name: 'DURBAR MARG · ROYAL AVENUE',
-      np: 'दरबारमार्ग · धरहरा',
-      yBias: 0.11,
-      pts: [
-        new THREE.Vector3(65, 0.46, -285),   // Maharajgunj Junction
-        new THREE.Vector3(38, 0.46, -140),   // Lazimpat
-        new THREE.Vector3(15, 0.46, -15),    // Durbar Marg / Ratnapark
-        new THREE.Vector3(10, 0.46, 115),    // Maitighar Mandala Roundabout
-        new THREE.Vector3(78, 0.46, 255),    // Patan / Pulchowk
-        new THREE.Vector3(165, 2.2, 375),    // Satdobato Junction
-      ],
-    },
-    {
-      name: 'THAMEL · BOUDDHA CROSSWAY',
-      np: 'ठमेल · चाबहिल मार्ग',
-      yBias: 0.14,
-      pts: [
-        new THREE.Vector3(-305, 0.46, -15),  // Swayambhu Junction
-        new THREE.Vector3(-145, 0.46, -32),  // Thamel
-        new THREE.Vector3(15, 0.46, -15),    // Durbar Marg Crossroads
-        new THREE.Vector3(145, 0.46, -82),   // Gaushala / Pashupati
-        new THREE.Vector3(260, 0.46, -155),  // Chabahil / Bouddha Junction
-      ],
-    },
-  ];
-
-  const extraRoads = []; // Each: { name, np, yBias, frames: [{ pos, tangent, right }] }
-  const sharedAsphaltMat = new THREE.MeshStandardMaterial({ map: makeAsphaltTex(), roughness: 0.78, metalness: 0.08 });
+  const extraRoads = []; // Each: { id, name, np, yBias, isHighway, frames: [{ pos, tangent, right, region }] }
+  const sharedAsphaltMat = new THREE.MeshStandardMaterial({ map: makeAsphaltTex(), roughness: 0.74, metalness: 0.10 });
+  const sharedDirtMat = new THREE.MeshStandardMaterial({ map: makeDirtTex(), roughness: 0.96 });
+  const sharedHillSlopeMat = new THREE.MeshStandardMaterial({ color: 0x32472b, roughness: 0.94, flatShading: true });
+  const sharedRockCliffMat = new THREE.MeshStandardMaterial({ color: 0x574c42, roughness: 0.92, flatShading: true });
 
   function buildExtraCityRoads() {
     for (const def of EXTRA_ROAD_DEFS) {
       const curve = new THREE.CatmullRomCurve3(def.pts, false, 'catmullrom', 0.4);
-      const segs = 90;
+      const segs = def.segs || 95;
       const frames = [];
-      const positions = [];
-      const uvs = [];
-      const indices = [];
+      const positions = [], uvs = [], indices = [];
+      const shPos = [], shUvs = [], shIdx = [];
+      const lEmbPos = [], lEmbIdx = [], rEmbPos = [], rEmbIdx = [];
       let distAcc = 0;
 
       for (let i = 0; i <= segs; i++) {
@@ -1313,18 +1377,42 @@
         const pos = curve.getPointAt(u);
         const tangent = curve.getTangentAt(u).normalize();
         const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
-        frames.push({ pos, tangent, right });
+        const region = def.id === 'prithvi' ? (u < 0.50 ? 'muglin' : 'pokhara') : def.id === 'bp' ? 'sindhuli' : 'kathmandu';
+        frames.push({ pos, tangent, right, region, t: u });
 
         if (i > 0) distAcc += pos.distanceTo(frames[i - 1].pos);
-        const lp = pos.clone().addScaledVector(right, -6.6);
-        const rp = pos.clone().addScaledVector(right, 6.6);
-        positions.push(lp.x, pos.y + def.yBias, lp.z);
-        positions.push(rp.x, pos.y + def.yBias, rp.z);
+        const hw = def.isHighway ? 7.2 : 6.4;
+        const lp = pos.clone().addScaledVector(right, -hw);
+        const rp = pos.clone().addScaledVector(right, hw);
+        positions.push(lp.x, pos.y + def.yBias, lp.z, rp.x, pos.y + def.yBias, rp.z);
         uvs.push(0, distAcc * 0.06, 1, distAcc * 0.06);
+        if (i < segs) { const b = i * 2; indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
 
-        if (i < segs) {
-          const b = i * 2;
-          indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        if (def.isHighway) {
+          // Gravel shoulders + solid ground/cliff embankments so highways NEVER float!
+          const slp = pos.clone().addScaledVector(right, -11.4);
+          const srp = pos.clone().addScaledVector(right, 11.4);
+          shPos.push(slp.x, pos.y - 0.04, slp.z, srp.x, pos.y - 0.04, srp.z);
+          shUvs.push(0, distAcc * 0.08, 1, distAcc * 0.08);
+
+          // Left skirt: steep cliff wall on Muglin LEFT (South), slopes down to Phewa Lake on Pokhara LEFT (West)!
+          const isMuglinGorge = def.id === 'prithvi' && u > 0.16 && u < 0.46;
+          const isPokharaShore = def.id === 'prithvi' && u >= 0.56 && u <= 0.78;
+          const loX = pos.clone().addScaledVector(right, isMuglinGorge ? -34 : -48);
+          const loY = isMuglinGorge ? pos.y + 24 : isPokharaShore ? PHEWA_LEVEL_Y - 1.2 : -1.5;
+          lEmbPos.push(loX.x, loY, loX.z, slp.x, pos.y - 0.06, slp.z);
+
+          // Right skirt: drops to narrow Trishuli River on Muglin RIGHT (North!), flat Lakeside ground on Pokhara RIGHT (East)!
+          const roX = pos.clone().addScaledVector(right, isPokharaShore ? 52 : 44);
+          const roY = isPokharaShore ? pos.y - 0.12 : -1.5;
+          rEmbPos.push(srp.x, pos.y - 0.06, srp.z, roX.x, roY, roX.z);
+
+          if (i < segs) {
+            const b = i * 2;
+            shIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+            lEmbIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+            rEmbIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          }
         }
       }
 
@@ -1337,34 +1425,90 @@
       mesh.receiveShadow = true;
       scene.add(mesh);
 
-      extraRoads.push({ name: def.name, np: def.np, yBias: def.yBias, frames });
+      if (def.isHighway) {
+        const sg = new THREE.BufferGeometry();
+        sg.setAttribute('position', new THREE.Float32BufferAttribute(shPos, 3));
+        sg.setAttribute('uv', new THREE.Float32BufferAttribute(shUvs, 2));
+        sg.setIndex(shIdx); sg.computeVertexNormals();
+        scene.add(new THREE.Mesh(sg, sharedDirtMat));
+
+        const lg = new THREE.BufferGeometry();
+        lg.setAttribute('position', new THREE.Float32BufferAttribute(lEmbPos, 3));
+        lg.setIndex(lEmbIdx); lg.computeVertexNormals();
+        scene.add(new THREE.Mesh(lg, def.id === 'prithvi' ? sharedRockCliffMat : sharedHillSlopeMat));
+
+        const rg = new THREE.BufferGeometry();
+        rg.setAttribute('position', new THREE.Float32BufferAttribute(rEmbPos, 3));
+        rg.setIndex(rEmbIdx); rg.computeVertexNormals();
+        scene.add(new THREE.Mesh(rg, sharedHillSlopeMat));
+      }
+
+      extraRoads.push({ id: def.id, name: def.name, np: def.np, yBias: def.yBias, isHighway: !!def.isHighway, frames });
     }
 
-    // Wide paved roundabout plaza around Maitighar Mandala (10, 0.48, 115)
-    const mandalaPlaza = new THREE.Mesh(
-      new THREE.CylinderGeometry(24, 24, 0.18, 36),
-      sharedAsphaltMat
-    );
-    mandalaPlaza.position.set(10, 0.48, 115);
-    mandalaPlaza.receiveShadow = true;
+    // Wide paved roundabout plaza around Maitighar Mandala (+35, KTM_Y, +95)
+    const mandalaPlaza = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 0.18, 36), sharedAsphaltMat);
+    mandalaPlaza.position.set(35, KTM_Y + 0.04, 95);
     scene.add(mandalaPlaza);
 
-    // Solid Flat Kathmandu Inner Valley City Ground (top at y = 0.40m — flush under all roads & buildings!)
+    // Solid Elevated Kathmandu Valley Floor Plateau (top at KTM_Y - 0.08 = 13.92m — HIGHER than Pokhara & Muglin!)
     const ktmCityGround = new THREE.Mesh(
-      new THREE.CylinderGeometry(355, 375, 0.5, 48),
-      new THREE.MeshStandardMaterial({ color: 0x383d36, roughness: 0.94 })
+      new THREE.CylinderGeometry(315, 395, 16.0, 48),
+      new THREE.MeshStandardMaterial({ color: 0x353c33, roughness: 0.94 })
     );
-    ktmCityGround.position.set(0, 0.15, 20);
+    ktmCityGround.position.set(5, KTM_Y - 8.08, 10);
     ktmCityGround.receiveShadow = true;
     scene.add(ktmCityGround);
+
+    // Lush Open Green Tundikhel Central Park (Ratnapark <-> Sundhara/Dharahara <-> Bhadrakali!)
+    const tundikhel = new THREE.Mesh(
+      new THREE.BoxGeometry(58, 0.22, 92),
+      new THREE.MeshStandardMaterial({ color: 0x265c2e, roughness: 0.95 })
+    );
+    tundikhel.position.set(-10, KTM_Y - 0.03, 18);
+    scene.add(tundikhel);
+
+    // Tribhuvan International Airport 3,050m North-South Runway (EAST of Tinkune/Ring Road!)
+    const runway = new THREE.Mesh(
+      new THREE.BoxGeometry(26, 0.22, 230),
+      new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.82 })
+    );
+    runway.position.set(348, KTM_Y - 0.02, 55);
+    scene.add(runway);
+    for (let rz = -45; rz <= 155; rz += 18) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.26, 8), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+      dash.position.set(348, KTM_Y - 0.01, rz);
+      scene.add(dash);
+    }
+
+    // Pokhara Valley Green Flat Plain EAST of Lakeside (Prithvi Chowk / City / Pokhara Intl Airport)
+    const pokharaPlain = new THREE.Mesh(
+      new THREE.CylinderGeometry(165, 215, 10.0, 32),
+      new THREE.MeshStandardMaterial({ color: 0x2d4a30, roughness: 0.95 })
+    );
+    pokharaPlain.position.set(-835, 3.05, -180);
+    scene.add(pokharaPlain);
+
+    // Now build all Chowk Gantries, Quest Beacon & Full Nepal Map Bounds!
+    buildChowkGantries();
+    syncQuestBeacon();
+    for (const r of extraRoads) {
+      for (const f of r.frames) {
+        if (f.pos.x < mmMinX) mmMinX = f.pos.x;
+        if (f.pos.x > mmMaxX) mmMaxX = f.pos.x;
+        if (f.pos.z < mmMinZ) mmMinZ = f.pos.z;
+        if (f.pos.z > mmMaxZ) mmMaxZ = f.pos.z;
+      }
+    }
   }
   buildExtraCityRoads();
 
-  // Check if player is on ANY of the extra cross-city boulevards!
+  // Check if player is on ANY branch highway or central Kathmandu boulevard!
   function queryExtraRoads(pos) {
     let bestDistSq = Infinity;
     let bestRoad = null;
     let bestFrame = null;
+    let bestIdx = 0;
     for (const r of extraRoads) {
       for (let i = 0; i < r.frames.length; i += 2) {
         const f = r.frames[i];
@@ -1375,13 +1519,14 @@
           bestDistSq = dSq;
           bestRoad = r;
           bestFrame = f;
+          bestIdx = i;
         }
       }
     }
-    return { dist: Math.sqrt(bestDistSq), road: bestRoad, frame: bestFrame };
+    return { dist: Math.sqrt(bestDistSq), road: bestRoad, frame: bestFrame, idx: bestIdx };
   }
 
-  // 1. Main Asphalt Road
+  // 1. Main Kathmandu Ring Road Asphalt
   buildBand(
     () => -ROAD_HALF_W, (f) => f.pos.y + 0.05,
     () => ROAD_HALF_W, (f) => f.pos.y + 0.05,
@@ -1389,55 +1534,53 @@
     0.06
   );
 
-  // 2. Flat Gravel/Dirt Shoulder
+  // 2. Ring Road Flat Gravel/Dirt Shoulder
   buildBand(
     () => -SHOULDER_HALF_W, (f) => f.pos.y - 0.04,
     () => SHOULDER_HALF_W, (f) => f.pos.y - 0.04,
-    new THREE.MeshStandardMaterial({ map: makeDirtTex(), roughness: 0.96 }),
+    sharedDirtMat,
     0.08
   );
 
-  // 3. Solid Left Embankment Skirt (Flat ground in Kathmandu, Gorge Drop in Sindhuli/Muglin!)
-  buildBand(
-    () => -56, (f) => (f.region === 'kathmandu' ? f.pos.y - 0.15 : -14.5),
-    () => -SHOULDER_HALF_W, (f) => f.pos.y - 0.05,
-    new THREE.MeshStandardMaterial({ color: 0x35472d, roughness: 0.95, flatShading: true }),
-    0.04
-  );
-
-  // 4. Solid Right Embankment / Smoothly-Tapered Muglin Cliff Wall / Open Pokhara Lakeside Ground!
-  // Smoothstep envelope prevents any abrupt 32m cliff wall block from cutting across the Pokhara entrance!
-  function getMuglinCliffHeight(f) {
-    if (f.u <= 0.37 || f.u >= 0.48) return 0;
-    const fadeIn = Math.min(1, Math.max(0, (f.u - 0.37) / 0.03));
-    const fadeOut = Math.min(1, Math.max(0, (0.48 - f.u) / 0.035));
-    const sIn = fadeIn * fadeIn * (3 - 2 * fadeIn);
-    const sOut = fadeOut * fadeOut * (3 - 2 * fadeOut);
-    return 28 * sIn * sOut;
-  }
+  // 3. Ring Road Outer Embankment blending smoothly down into the valley!
   buildBand(
     () => SHOULDER_HALF_W, (f) => f.pos.y - 0.05,
-    (f) => (f.region === 'muglin' ? 30 : f.region === 'pokhara' ? 34 : 52),
-    (f) => {
-      const cliffH = getMuglinCliffHeight(f);
-      if (cliffH > 0.05) return f.pos.y + cliffH;
-      if (f.region === 'kathmandu' || (f.region === 'pokhara' && f.pos.y < 6.0)) return f.pos.y - 0.14;
-      return -14.5;
-    },
-    new THREE.MeshStandardMaterial({ color: 0x564a3e, roughness: 0.94, flatShading: true }),
+    () => 62, () => -1.5,
+    sharedHillSlopeMat,
     0.04
   );
 
-  // Solid Kathmandu Valley Floor (Never water under city sidewalks!)
+  // Solid Regional Base Valley Ground (below Muglin Trishuli & Sunkoshi valleys)
   const valleyGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(2800, 2800),
-    new THREE.MeshStandardMaterial({ color: 0x2c3626, roughness: 0.96 })
+    new THREE.PlaneGeometry(4200, 4200),
+    new THREE.MeshStandardMaterial({ color: 0x283625, roughness: 0.96 })
   );
   valleyGround.rotation.x = -Math.PI / 2;
-  valleyGround.position.set(140, -13.5, 120);
+  valleyGround.position.set(-200, -1.5, 40);
   scene.add(valleyGround);
 
-  // Flowing Reflective Shimmering Water Shader (Phewa Lake + Trishuli + Sunkoshi + Night City Reflections!)
+  // Helper: Build Realistic Narrow Winding Himalayan River Ribbons (NOT flat oceans!)
+  function buildRiverRibbon(pts, halfWidth, yLevel, mat) {
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.4);
+    const segs = 90;
+    const pos = [], idx = [];
+    for (let i = 0; i <= segs; i++) {
+      const p = curve.getPointAt(i / segs);
+      const tan = curve.getTangentAt(i / segs).normalize();
+      const rt = new THREE.Vector3().crossVectors(tan, upVec).normalize();
+      const lp = p.clone().addScaledVector(rt, -halfWidth);
+      const rp = p.clone().addScaledVector(rt, halfWidth);
+      pos.push(lp.x, yLevel, lp.z, rp.x, yLevel, rp.z);
+      if (i < segs) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g, mat));
+  }
+
+  // Flowing Reflective Shimmering Water Shader (Phewa Lake + Trishuli + Sunkoshi + Bagmati + Bishnumati!)
   const riverTex = makeRiverTex();
   const waterUniformsList = [];
   function makeForzaWaterMat(deepHex, shallowHex, isLake = false) {
@@ -1482,12 +1625,12 @@
           vec3 H = normalize(normalize(uSunDir) + V);
           float spec = pow(max(dot(N, H), 0.0), 72.0);
           col += uSunColor * spec * 1.75;
-          // Warm Pokhara Lakeside vertical city-light shimmer streaks at Sunset & Night!
+          // Warm Pokhara Lakeside vertical city-light reflections along the EASTERN shore (x ≈ -985)!
           if (uNightGlow > 0.02) {
-            float shoreBand = smoothstep(230.0, 18.0, abs(vWorldPos.z - 640.0));
-            float streak = pow(0.5 + 0.5 * sin(vWorldPos.x * 0.22 + w1 * 4.0), 5.0);
-            float streak2 = pow(0.5 + 0.5 * sin(vWorldPos.x * 0.47 - w2 * 5.0), 7.0);
-            col += vec3(1.0, 0.78, 0.42) * (streak * 0.42 + streak2 * 0.35) * shoreBand * uNightGlow;
+            float shoreBand = smoothstep(220.0, 15.0, abs(vWorldPos.x - (-995.0)));
+            float streak = pow(0.5 + 0.5 * sin(vWorldPos.z * 0.24 + w1 * 4.0), 5.0);
+            float streak2 = pow(0.5 + 0.5 * sin(vWorldPos.z * 0.51 - w2 * 5.0), 7.0);
+            col += vec3(1.0, 0.78, 0.42) * (streak * 0.44 + streak2 * 0.36) * shoreBand * uNightGlow;
           }
           gl_FragColor = vec4(col, 1.0);
         }
@@ -1495,42 +1638,74 @@
     });
   }
 
-  const riverMat = makeForzaWaterMat(0x0c3547, 0x16687a, false);
-  const trishuliRiver = new THREE.Mesh(new THREE.PlaneGeometry(760, 480), riverMat);
-  trishuliRiver.rotation.x = -Math.PI / 2;
-  trishuliRiver.position.set(-540, RIVER_LEVEL_Y, 360);
-  scene.add(trishuliRiver);
+  const riverMat = makeForzaWaterMat(0x0c3547, 0x187488, false);
+  // 1. Narrow Winding TRISHULI RIVER (NORTH side of Muglin Gorge + Marsyangdi Confluence!)
+  buildRiverRibbon([
+    new THREE.Vector3(-420, 0, -45),
+    new THREE.Vector3(-535, 0, -35),
+    new THREE.Vector3(-640, 0, -68),
+    new THREE.Vector3(-710, 0, -102), // Muglin Confluence!
+    new THREE.Vector3(-775, 0, -185), // Marsyangdi River North!
+  ], 26, RIVER_LEVEL_Y, riverMat);
+  // Steep Opposite North Gorge Cliff across Trishuli River (so Muglin is a real twin-wall gorge + Jholunge Pul anchors!)
+  const muglinNorthCliff = new THREE.Mesh(
+    new THREE.BoxGeometry(360, 44, 65),
+    sharedRockCliffMat
+  );
+  muglinNorthCliff.position.set(-645, 18, -148);
+  muglinNorthCliff.rotation.y = -0.35;
+  scene.add(muglinNorthCliff);
 
-  const sunkoshiRiver = new THREE.Mesh(new THREE.PlaneGeometry(620, 560), riverMat);
-  sunkoshiRiver.rotation.x = -Math.PI / 2;
-  sunkoshiRiver.position.set(620, RIVER_LEVEL_Y, 290);
-  scene.add(sunkoshiRiver);
+  // 2. Narrow Winding SUNKOSHI RIVER along Nepalthok–Khurkot BP Highway (NE side!)
+  buildRiverRibbon([
+    new THREE.Vector3(620, 0, 220),
+    new THREE.Vector3(730, 0, 275),
+    new THREE.Vector3(835, 0, 335),
+    new THREE.Vector3(935, 0, 395),
+  ], 24, RIVER_LEVEL_Y + 2.2, riverMat);
 
-  // Shimmering Emerald-Turquoise Phewa Lake with Golden Sunrise/Sunset & Night Lakeside Reflections!
+  // 3. Sacred BAGMATI RIVER (Pashupatinath -> Thapathali Bridge separating KTM & Patan -> Balkhu!)
+  buildRiverRibbon([
+    new THREE.Vector3(345, 0, -145),
+    new THREE.Vector3(315, 0, -65),  // Pashupatinath Ghat!
+    new THREE.Vector3(205, 0, 65),
+    new THREE.Vector3(18,  0, 138),  // Thapathali Bridge (KTM North / Patan South!)
+    new THREE.Vector3(-155, 0, 225), // Balkhu
+  ], 10, BAGMATI_Y, riverMat);
+
+  // 4. BISHNUMATI RIVER (Balaju -> Swayambhu -> Teku into Bagmati!)
+  buildRiverRibbon([
+    new THREE.Vector3(-215, 0, -165),
+    new THREE.Vector3(-175, 0, -35),
+    new THREE.Vector3(-145, 0, 95),
+    new THREE.Vector3(-145, 0, 215),
+  ], 7.5, BAGMATI_Y, riverMat);
+
+  // 5. Shimmering Emerald-Turquoise PHEWA LAKE directly WEST of Pokhara Lakeside (North = Annapurna!)
   const phewaMat = makeForzaWaterMat(0x0a3b52, 0x208496, true);
-  const phewaLake = new THREE.Mesh(new THREE.PlaneGeometry(600, 480), phewaMat);
+  const phewaLake = new THREE.Mesh(new THREE.CircleGeometry(185, 42), phewaMat);
   phewaLake.rotation.x = -Math.PI / 2;
-  phewaLake.position.set(-540, PHEWA_LEVEL_Y, 760);
+  phewaLake.scale.set(1.35, 0.85, 1);
+  phewaLake.position.set(-1165, PHEWA_LEVEL_Y, -175);
   scene.add(phewaLake);
 
   // =========================================================================
-  // === ULTRA-REALISTIC LAYERED HIMALAYAS (2 DRAW CALLS! ZERO POINTY CONES!) ===
-  // === 1. Rolling Green Sarangkot / Raniban Foothills + Night City Lights   ===
-  // === 2. Ridged-Multifractal Snow-Capped Annapurna & Machhapuchhre Range   ===
+  // === ULTRA-REALISTIC COMPASS-ACCURATE NEPAL HIMALAYAS (2 DRAW CALLS!)  ===
+  // === SNOW-CAPPED HIMALAYAS ONLY IN THE NORTH (-Z)!                     ===
+  // === GREEN ROLLING MAHABHARAT HILLS IN THE SOUTH (+Z)!                 ===
   // =========================================================================
   const himalayaUniforms = {
     uSunDir:   { value: currentSunDir.clone() },
     uSunColor: { value: new THREE.Color(0xffb86c) },
     uSkyColor: { value: new THREE.Color(0x9c2f58) },
     uFogColor: { value: new THREE.Color(0x7d3a4f) },
-    uAmbInt:   { value: 1.2 },
+    uAmbInt:   { value: 1.24 },
   };
   let pokharaLightsMat = null;
 
   function buildRealisticHimalayas() {
-    const cx = 30, cz = 220;
+    const cx = -220, cz = 40;
 
-    // Deterministic smooth 2D trigonometric fractal noise (fast, organic, zero pointy pyramids!)
     const fbmHill = (a, t) =>
       Math.sin(a * 3.0 + 0.4) * 0.38 +
       Math.sin(a * 7.0 - 1.2) * 0.24 +
@@ -1538,55 +1713,57 @@
       Math.cos(a * 21.0 - t * 3.4) * 0.08;
 
     const ridgedAlpine = (a, t) => {
-      const r1 = 1.0 - Math.abs(Math.sin(a * 4.0 + 0.7));
-      const r2 = 1.0 - Math.abs(Math.sin(a * 9.0 - 0.5 + t * 1.4));
-      const r3 = 1.0 - Math.abs(Math.sin(a * 17.0 + 1.8 - t * 2.3));
+      const r1 = 1.0 - Math.abs(Math.sin(a * 4.5 + 0.7));
+      const r2 = 1.0 - Math.abs(Math.sin(a * 9.5 - 0.5 + t * 1.4));
+      const r3 = 1.0 - Math.abs(Math.sin(a * 18.0 + 1.8 - t * 2.3));
       const r4 = 1.0 - Math.abs(Math.cos(a * 31.0 + t * 4.1));
       return r1 * r1 * 0.52 + r2 * r2 * 0.26 + r3 * 0.14 + r4 * 0.08;
     };
 
-    // Helper: Guarantee minimum inner radius clears EVERY road frame & Phewa Lake!
+    // Guarantee EVERY hill & mountain clears EVERY road (Ring Road, Prithvi/Pokhara, BP/Sindhuli) & Phewa Lake!
     function safeInnerRadius(ang, baseMinR) {
       let r = baseMinR;
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      for (let step = 0; step < 8; step++) {
+      for (let step = 0; step < 12; step++) {
         const px = cx + ca * r;
         const pz = cz + sa * r;
-        let hit = Math.hypot(px - (-540), pz - 760) < 330;
+        let hit = Math.hypot(px - (-1165), pz - (-175)) < 340;
         if (!hit) {
-          for (let j = 0; j < ROAD_SAMPLES; j += 4) {
-            const fp = roadFrames[j].pos;
-            if (Math.hypot(px - fp.x, pz - fp.z) < 225) { hit = true; break; }
+          for (let j = 0; j < ROAD_SAMPLES; j += 6) {
+            if (Math.hypot(px - roadFrames[j].pos.x, pz - roadFrames[j].pos.z) < 220) { hit = true; break; }
+          }
+        }
+        if (!hit) {
+          for (const er of extraRoads) {
+            if (!er.isHighway) continue;
+            for (let j = 0; j < er.frames.length; j += 6) {
+              if (Math.hypot(px - er.frames[j].pos.x, pz - er.frames[j].pos.z) < 220) { hit = true; break; }
+            }
+            if (hit) break;
           }
         }
         if (!hit) break;
-        r += 110;
+        r += 135;
       }
       return r;
     }
 
-    // --- LAYER 1: Lush Rolling Green Foothills Ring (Sarangkot / Raniban / Valley Hills) ---
+    // --- LAYER 1: 360° Lush Rolling Green Foothills (Sarangkot/Shivapuri North, Mahabharat South!) ---
     const fSegs = 128, fRows = 7;
-    const fPos = [], fNorm = [], fCol = [], fIdx = [];
-    const safeR = [];
-    for (let i = 0; i <= fSegs; i++) {
-      safeR.push(safeInnerRadius((i / fSegs) * Math.PI * 2, 1020));
-    }
+    const fPos = [], fCol = [], fIdx = [];
     for (let i = 0; i <= fSegs; i++) {
       const ang = (i / fSegs) * Math.PI * 2;
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      const r0 = safeR[i];
+      const r0 = safeInnerRadius(ang, 1280);
       for (let k = 0; k <= fRows; k++) {
-        const t = k / fRows; // 0 = inner base, 0.5 = ridge crest, 1 = outer base
-        const rad = r0 + t * 440;
-        const bell = Math.sin(t * Math.PI); // Smooth rounded hill cross-section!
+        const t = k / fRows;
+        const rad = r0 + t * 480;
+        const bell = Math.sin(t * Math.PI);
         const hillN = 0.55 + 0.45 * fbmHill(ang, t);
-        const h = Math.max(-18, -18 + bell * bell * (95 + hillN * 130));
+        const h = Math.max(-10, -10 + bell * bell * (110 + hillN * 145));
         fPos.push(cx + ca * rad, h, cz + sa * rad);
-        fNorm.push(-ca * 0.25, 0.96, -sa * 0.25);
-        // Realistic lush Nepali forest green gradient (darker valley -> misty ridge)
-        const g = Math.min(1, Math.max(0, (h + 10) / 165));
-        fCol.push(0.09 + g * 0.12, 0.20 + g * 0.14, 0.14 + g * 0.16);
+        const g = Math.min(1, Math.max(0, (h + 5) / 185));
+        fCol.push(0.09 + g * 0.12, 0.21 + g * 0.14, 0.14 + g * 0.15);
       }
     }
     for (let i = 0; i < fSegs; i++) {
@@ -1601,27 +1778,27 @@
     fGeo.setAttribute('color', new THREE.Float32BufferAttribute(fCol, 3));
     fGeo.setIndex(fIdx);
     fGeo.computeVertexNormals();
-    const foothillsMesh = new THREE.Mesh(
-      fGeo,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02 })
-    );
-    scene.add(foothillsMesh);
+    scene.add(new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02 })));
 
-    // --- LAYER 2: Towering Snow-Capped Annapurna / Machhapuchhre / Langtang Alpine Range ---
-    const hSegs = 160, hRows = 9;
+    // --- LAYER 2: SNOW-CAPPED HIGH HIMALAYAS STRICTLY ALONG THE NORTHERN HORIZON (-Z: ang = PI..2*PI)! ---
+    // NW = Annapurna & Machhapuchhre over Pokhara! N = Manaslu & Ganesh! NE = Langtang & Everest!
+    // SOUTH (+Z) has ZERO snow Himalayas (only green Mahabharat hills & Terai)!
+    const hSegs = 120, hRows = 9;
     const hPos = [], hIdx = [];
     for (let i = 0; i <= hSegs; i++) {
-      const ang = (i / hSegs) * Math.PI * 2;
+      const frac = i / hSegs; // 0 = West (PI), 0.5 = Due North (1.5*PI), 1 = East (2*PI)
+      const ang = Math.PI * (0.94 + frac * 1.12);
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      const rStart = safeInnerRadius(ang, 1340) + 120;
-      // Extra tall dramatic Annapurna / Machhapuchhre massif behind Pokhara (SW-S-SE sky)!
-      const pokharaBoost = 1.0 + 0.42 * Math.max(0, Math.sin(ang - 0.6));
+      const rStart = safeInnerRadius(ang, 1520) + 120;
+      const edgeTaper = Math.sin(frac * Math.PI); // Smoothly tapers to zero at far West & East
+      // Extra majestic twin-peaked Annapurna / Machhapuchhre massif North of Pokhara (frac ~ 0.18..0.44)!
+      const annapurnaBoost = 1.0 + 0.45 * Math.exp(-Math.pow((frac - 0.30) / 0.18, 2));
       for (let k = 0; k <= hRows; k++) {
         const t = k / hRows;
-        const rad = rStart + t * 620;
-        const envelope = Math.pow(Math.sin(t * Math.PI), 1.35);
+        const rad = rStart + t * 680;
+        const env = Math.pow(Math.sin(t * Math.PI), 1.35) * Math.pow(edgeTaper, 0.55);
         const ridge = ridgedAlpine(ang, t);
-        const h = -24 + envelope * (145 + ridge * 360) * pokharaBoost;
+        const h = -18 + env * (165 + ridge * 420) * annapurnaBoost;
         hPos.push(cx + ca * rad, h, cz + sa * rad);
       }
     }
@@ -1637,7 +1814,6 @@
     hGeo.setIndex(hIdx);
     hGeo.computeVertexNormals();
 
-    // Realistic Alpine Snowline + Exposed Granite Cliffs + Sunrise/Sunset Alpenglow Shader!
     const himalayaMat = new THREE.ShaderMaterial({
       uniforms: himalayaUniforms,
       vertexShader: `
@@ -1662,71 +1838,53 @@
           vec3 N = normalize(vNormalW);
           vec3 L = normalize(uSunDir);
           float ndl = max(dot(N, L), 0.0);
-
-          // Natural Himalayan snowline: clings to high elevations & gentler ridges, exposes dark slate rock on sheer cliffs!
-          float ridgeVar = sin(vPosW.x * 0.018) * cos(vPosW.z * 0.018) * 32.0;
-          float altSnow = smoothstep(135.0, 245.0, vPosW.y + ridgeVar);
-          float slopeSnow = smoothstep(0.32, 0.72, N.y);
+          float ridgeVar = sin(vPosW.x * 0.016) * cos(vPosW.z * 0.016) * 35.0;
+          float altSnow = smoothstep(145.0, 265.0, vPosW.y + ridgeVar);
+          float slopeSnow = smoothstep(0.30, 0.72, N.y);
           float snowMask = clamp(altSnow * (0.45 + 0.55 * slopeSnow), 0.0, 1.0);
-
-          vec3 granite = vec3(0.16, 0.19, 0.25);
-          vec3 snow    = vec3(0.92, 0.95, 0.99);
+          vec3 granite = vec3(0.15, 0.18, 0.25);
+          vec3 snow    = vec3(0.93, 0.96, 1.0);
           vec3 albedo  = mix(granite, snow, snowMask);
-
-          // Direct warm sunlight (Alpenglow!) + cool sky shadow bounce
-          vec3 lit = albedo * (uSkyColor * (0.42 * uAmbInt) + uSunColor * (ndl * 1.15));
-
-          // Natural Himalayan atmospheric aerial haze blending cleanly into the horizon!
+          vec3 lit = albedo * (uSkyColor * (0.44 * uAmbInt) + uSunColor * (ndl * 1.18));
           float dist = length(cameraPosition - vPosW);
-          float haze = smoothstep(700.0, 2350.0, dist) * (1.0 - smoothstep(120.0, 440.0, vPosW.y) * 0.58);
-          vec3 col = mix(lit, uFogColor, clamp(haze * 0.72, 0.0, 0.78));
-          gl_FragColor = vec4(col, 1.0);
+          float haze = smoothstep(850.0, 2650.0, dist) * (1.0 - smoothstep(130.0, 480.0, vPosW.y) * 0.62);
+          gl_FragColor = vec4(mix(lit, uFogColor, clamp(haze * 0.68, 0.0, 0.76)), 1.0);
         }
       `,
     });
     scene.add(new THREE.Mesh(hGeo, himalayaMat));
 
-    // --- LAYER 3: Pokhara Lakeside & Sarangkot Hillside Night City Lights (1 Draw Call!) ---
-    const lightPts = [];
-    const lightCols = [];
-    const palette = [
-      [1.0, 0.86, 0.52], // warm sodium streetlamp gold
-      [1.0, 0.95, 0.82], // bright lakeside hotel white
-      [1.0, 0.68, 0.32], // cozy amber cottage glow
-    ];
-    // Cluster 1: Dense glowing Lakeside waterfront strip along Phewa Lake + Sarangkot hills
-    for (let i = 0; i < 340; i++) {
-      const ang = 1.65 + (i / 340) * 1.45; // Pokhara Lakeside & Sarangkot arc
-      const rBase = safeInnerRadius(ang, 1020);
-      const t = (i % 17) / 17.0;
-      const rad = rBase + 15 + t * 210;
-      const bell = Math.sin((t * 0.48) * Math.PI);
-      const hillN = 0.55 + 0.45 * fbmHill(ang, t * 0.48);
-      const y = Math.max(1.5, -12 + bell * bell * (95 + hillN * 120) + 3.5);
-      lightPts.push(cx + Math.cos(ang) * rad, y, cz + Math.sin(ang) * rad);
-      const c = palette[i % palette.length];
-      lightCols.push(c[0], c[1], c[2]);
+    // --- LAYER 3: Authentic Pokhara Eastern Lakeside & NW Sarangkot Hillside Night Lights! ---
+    const lightPts = [], lightCols = [];
+    const pal = [[1.0, 0.86, 0.52], [1.0, 0.95, 0.84], [1.0, 0.68, 0.30]];
+    // Dense glowing Eastern Lakeside Promenade strip (x = -965..-890, z = -275..-95)
+    for (let i = 0; i < 220; i++) {
+      const lx = -962 + (i % 11) * 9 + Math.sin(i * 2.1) * 4;
+      const lz = -270 + (i / 220) * 185 + Math.cos(i * 1.7) * 5;
+      const ly = 9.8 + (i % 4) * 2.6;
+      lightPts.push(lx, ly, lz);
+      const c = pal[i % 3]; lightCols.push(c[0], c[1], c[2]);
     }
-    // Cluster 2: Scattered Kathmandu hillside village lights (Chandragiri / Nagarjun / Nagarkot)
-    for (let i = 0; i < 160; i++) {
-      const ang = (i / 160) * Math.PI * 2;
-      const rBase = safeInnerRadius(ang, 1020);
-      const rad = rBase + 35 + ((i * 37) % 140);
-      const y = 6 + ((i * 19) % 44);
-      lightPts.push(cx + Math.cos(ang) * rad, y, cz + Math.sin(ang) * rad);
-      const c = palette[(i + 1) % palette.length];
-      lightCols.push(c[0], c[1], c[2]);
+    // Twinkling Sarangkot NW hillside village lights rising behind Phewa Lake (exact night photo look!)
+    for (let i = 0; i < 180; i++) {
+      const lx = -1240 + (i / 180) * 300;
+      const lz = -305 - (i % 15) * 14;
+      const ly = 14 + (i % 15) * 4.2 + Math.sin(i) * 2;
+      lightPts.push(lx, ly, lz);
+      const c = pal[(i + 1) % 3]; lightCols.push(c[0], c[1], c[2]);
+    }
+    // Nagarkot / Chandragiri / Shivapuri Kathmandu hillside lights
+    for (let i = 0; i < 120; i++) {
+      const ang = (i / 120) * Math.PI * 2;
+      const r = 420 + (i % 7) * 45;
+      lightPts.push(Math.cos(ang) * r, 18 + (i % 6) * 8, Math.sin(ang) * r);
+      const c = pal[(i + 2) % 3]; lightCols.push(c[0], c[1], c[2]);
     }
     const lGeo = new THREE.BufferGeometry();
     lGeo.setAttribute('position', new THREE.Float32BufferAttribute(lightPts, 3));
     lGeo.setAttribute('color', new THREE.Float32BufferAttribute(lightCols, 3));
     pokharaLightsMat = new THREE.PointsMaterial({
-      size: 6.2,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      size: 5.5, vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     scene.add(new THREE.Points(lGeo, pokharaLightsMat));
   }
@@ -1782,7 +1940,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=20`,
+        `${url}?v=21`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -2208,13 +2366,13 @@
       { key: 'police',   hp: 130, speed: 5.8, hostile: true,  isPolice: true  },
     ];
     const spots = [
-      [15, 0.46, 95], [28, 0.46, 125], [-10, 0.46, 118], // Maitighar Mandala
-      [-18, 0.46, 18], [5, 0.46, -10], [22, 0.46, -22],  // Dharahara & Durbar Marg
-      [125, 0.46, 155], [218, 0.46, 208],                // Baneshwor & Koteshwor
-      [-262, 0.46, 162], [-290, 0.46, -10],              // Kalanki & Swayambhu
-      [250, 0.46, -145], [155, 2.2, 362],                // Bouddha & Patan/Satdobato
-      [-532, 2.0, 560], [-52, 25.0, 515],                // Pokhara Lakeside & Pumdikot
-      [55, 0.46, -270], [-165, 0.46, -190],              // Maharajgunj & Balaju
+      [35, KTM_Y, 82], [45, KTM_Y, 108], [20, KTM_Y, 95],     // Maitighar Mandala
+      [-32, KTM_Y, 36], [20, KTM_Y, -45], [25, KTM_Y, -85],   // Dharahara & Durbar Marg
+      [145, KTM_Y, 112], [225, KTM_Y, 152],                   // New Baneshwor & Koteshwor
+      [-235, KTM_Y, 125], [-265, KTM_Y, -12],                 // Kalanki & Swayambhu
+      [310, KTM_Y, -230], [58, KTM_Y, 200],                   // Bouddha & Patan Durbar
+      [-972, 8.2, -180], [-1132, 34.0, 18],                   // Pokhara Lakeside & Pumdikot
+      [55, KTM_Y, -252], [-212, KTM_Y, -130],                 // Maharajgunj & Balaju
     ];
     spots.forEach(([x, y, z], idx) => {
       const cls = classes[idx % classes.length];
@@ -2434,9 +2592,10 @@
   const pokharaParagliders = [];
 
   function spawnAITraffic() {
+    // Authentic everyday Nepal street traffic (Cybertruck & Plaid stay exclusive to Player Garage!)
     const keysList = [
       'ktm_taxi', 'sajha_bus', 'dio_scooter', 'scorpio', 'micro',
-      'tata', 'tipper', 'tesla_plaid', 'cybertruck', 'duke390', 'pulsar220', 'bullet',
+      'tata', 'tipper', 'duke390', 'pulsar220', 'bullet', 'fz', 'mt15',
     ];
     const trafficCount = isLowRAM ? 12 : 20;
     for (let i = 0; i < trafficCount; i++) {
@@ -2555,117 +2714,162 @@
       vehicleTemplates.ktm_taxi = ktmTaxi;
       vehicleTemplates.dio_scooter = dioScooter;
 
-      // === Place Iconic Real-World Nepali Landmarks ===
-      // 1. Bouddhanath Stupa right beside Chabahil · Bouddha!
-      const bChowk = getChowkById('chabahil');
-      const bIdx = Math.floor(bChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
-      const bf = roadFrames[bIdx];
+      // === Place ALL Iconic Nepali Landmarks in Their TRUE Real-World Compass Positions! ===
+      const prithviRoad = extraRoads.find((r) => r.id === 'prithvi');
+      const bpRoad = extraRoads.find((r) => r.id === 'bp');
+
+      // 1. Bouddhanath Stupa properly offset ~95m ENE off Chabahil Ring Road!
       const bouddha = bouddhaTpl.clone(true);
-      bouddha.position.copy(bf.pos).addScaledVector(bf.right, 34);
+      bouddha.position.set(328, KTM_Y - 0.1, -242);
       bouddha.scale.set(1.35, 1.35, 1.35);
       scene.add(bouddha);
-      addObstacle(bouddha.position.x, bouddha.position.z, 14);
+      addObstacle(328, -242, 14);
 
-      // 2. Tribhuvan International Airport beside Airport Road!
-      const aChowk = getChowkById('airport');
-      const aIdx = Math.floor(aChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
-      const af = roadFrames[aIdx];
+      // 2. Tribhuvan International Airport Terminal right beside the 3,050m N-S Runway (EAST of Tinkune)!
       const airport = airportTpl.clone(true);
-      airport.position.copy(af.pos).addScaledVector(af.right, 44);
-      airport.rotation.y = Math.atan2(af.tangent.x, af.tangent.z);
+      airport.position.set(318, KTM_Y - 0.1, 48);
+      airport.rotation.y = Math.PI / 2;
       scene.add(airport);
-      addObstacle(airport.position.x, airport.position.z, 18);
+      addObstacle(318, 48, 16);
 
-      // 3. Iconic PUMDIKOT LORD SHIVA STATUE on a Solid 3D Hilltop Plateau (safely offset from road!)
+      // 3. PUMDIKOT LORD SHIVA STATUE high on the SW ridge overlooking Phewa Lake & North Himalayas!
       const pChowk = getChowkById('pumdikot');
-      const pIdx = Math.floor(pChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES;
-      const pf = roadFrames[pIdx];
-      const shivaPos = pf.pos.clone().addScaledVector(pf.right, 38);
-
-      // Solid rocky hillside summit plateau directly beneath Lord Shiva Statue (zero road overlap!)
-      const plateauH = shivaPos.y + 16;
+      const pf = pChowk.frame;
+      const shivaPos = new THREE.Vector3(-1156, 34.0, 32);
+      const plateauH = 42;
       const pumdikotHill = new THREE.Mesh(
-        new THREE.CylinderGeometry(16, 25, plateauH, 16),
-        new THREE.MeshStandardMaterial({ color: 0x3d4d34, roughness: 0.94, flatShading: true })
+        new THREE.CylinderGeometry(16, 28, plateauH, 16),
+        new THREE.MeshStandardMaterial({ color: 0x354a2d, roughness: 0.94, flatShading: true })
       );
-      pumdikotHill.position.set(shivaPos.x, shivaPos.y - plateauH / 2 + 1.0, shivaPos.z);
-      pumdikotHill.receiveShadow = true;
+      pumdikotHill.position.set(shivaPos.x, shivaPos.y - plateauH / 2 + 0.5, shivaPos.z);
       scene.add(pumdikotHill);
 
       const shiva = shivaTpl.clone(true);
       shiva.position.copy(shivaPos);
-      shiva.position.y += 1.0;
-      shiva.scale.set(1.35, 1.35, 1.35);
-      shiva.rotation.y = Math.atan2(-pf.right.x, -pf.right.z);
+      shiva.position.y += 0.5;
+      shiva.scale.set(1.4, 1.4, 1.4);
+      shiva.rotation.y = 0.25; // Facing North-East over Phewa Lake & Pokhara!
       scene.add(shiva);
+      addObstacle(shivaPos.x, shivaPos.z, 12);
 
-      // 4b. Iconic POKHARA TAL BARAHI ISLAND TEMPLE in the heart of shimmering Phewa Lake!
+      // 3b. WORLD PEACE PAGODA (Shanti Stupa) on Anadu Hill directly South of Phewa Lake!
+      const wppGroup = new THREE.Group();
+      const wppMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+      const wppGold = new THREE.MeshStandardMaterial({ color: 0xf5b700, roughness: 0.22, metallic: 0.9 });
+      const wppHill = new THREE.Mesh(new THREE.CylinderGeometry(14, 26, 26, 14), sharedHillSlopeMat);
+      wppHill.position.y = -13;
+      const wppBase = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 11.0, 2.6, 16), wppMat);
+      wppBase.position.y = 1.3;
+      const wppDome = new THREE.Mesh(new THREE.SphereGeometry(7.2, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), wppMat);
+      wppDome.position.y = 2.6;
+      const wppSpire = new THREE.Mesh(new THREE.ConeGeometry(1.4, 6.2, 12), wppGold);
+      wppSpire.position.y = 12.2;
+      wppGroup.add(wppHill, wppBase, wppDome, wppSpire);
+      wppGroup.position.set(-1098, 21.5, -54);
+      scene.add(wppGroup);
+      addObstacle(-1098, -54, 11);
+
+      // 4b. Iconic POKHARA TAL BARAHI ISLAND TEMPLE ~60m offshore from Barahi Ghat (Eastern Lakeside)!
       const talBarahi = talBarahiTpl.clone(true);
-      talBarahi.position.set(-510, PHEWA_LEVEL_Y - 0.15, 725);
-      talBarahi.scale.set(1.25, 1.25, 1.25);
-      talBarahi.rotation.y = -0.6;
+      talBarahi.position.set(-1032, PHEWA_LEVEL_Y - 0.12, -180);
+      talBarahi.scale.set(1.2, 1.2, 1.2);
+      talBarahi.rotation.y = Math.PI / 2;
       scene.add(talBarahi);
 
-      // 4c. 6 Colorful Pokhara Sarangkot Paragliders soaring gently over Phewa Lake & Pumdikot!
+      // 4c. 6 Colorful Pokhara Paragliders launching from NW Sarangkot Ridge over Phewa Lake!
       for (let pg = 0; pg < 6; pg++) {
         const glider = paragliderTpl.clone(true);
-        const cx = -420 + (pg % 3) * 115;
-        const cz = 630 + Math.floor(pg / 3) * 105;
+        const cx = -1135 + (pg % 3) * 75;
+        const cz = -245 + Math.floor(pg / 3) * 75;
         const alt = 42 + (pg % 3) * 14;
-        glider.scale.set(1.35, 1.35, 1.35);
+        glider.scale.set(1.3, 1.3, 1.3);
         scene.add(glider);
         pokharaParagliders.push({
-          mesh: glider,
-          cx, cz, alt,
-          rad: 34 + (pg % 3) * 16,
+          mesh: glider, cx, cz, alt,
+          rad: 30 + (pg % 3) * 14,
           speed: 0.22 + (pg % 2) * 0.08,
           phase: pg * 1.15,
         });
       }
 
-      // 4d. Pokhara Lakeside Waterfront Promenade Jetties & Warm Glowing Café String Lamps!
+      // 4d. Pokhara Eastern Lakeside Waterfront Promenade (Jetties WEST into Phewa, Resorts EAST!)
       const jettyMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.78 });
       const cafeLampMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
       const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metallic: 0.6 });
-      for (let i = 0; i < ROAD_SAMPLES; i += 6) {
-        const pf2 = roadFrames[i];
-        if (pf2.region === 'pokhara' && pf2.pos.y < 5.5) {
-          const lp = pf2.pos.clone().addScaledVector(pf2.right, -11.5);
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), lampPoleMat);
-          pole.position.set(lp.x, pf2.pos.y + 2.0, lp.z);
-          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), cafeLampMat);
-          bulb.position.set(lp.x, pf2.pos.y + 4.2, lp.z);
-          scene.add(pole, bulb);
-          if (i % 18 === 0) {
-            const jetty = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 12.0), jettyMat);
-            const jp = pf2.pos.clone().addScaledVector(pf2.right, -17.5);
-            jetty.position.set(jp.x, PHEWA_LEVEL_Y + 0.35, jp.z);
-            jetty.rotation.y = Math.atan2(pf2.right.x, pf2.right.z);
-            scene.add(jetty);
+      if (prithviRoad) {
+        for (let i = 0; i < prithviRoad.frames.length; i += 4) {
+          const pf2 = prithviRoad.frames[i];
+          const u = pf2.t;
+          if (u >= 0.56 && u <= 0.78) {
+            // West Shore (left of Northbound Lakeside road): Café Lamps + Wooden Boat Jetties into Phewa Lake!
+            const lp = pf2.pos.clone().addScaledVector(pf2.right, -10.5);
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), lampPoleMat);
+            pole.position.set(lp.x, pf2.pos.y + 2.0, lp.z);
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), cafeLampMat);
+            bulb.position.set(lp.x, pf2.pos.y + 4.2, lp.z);
+            scene.add(pole, bulb);
+            if (i % 12 === 0) {
+              const jetty = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.35, 11.5), jettyMat);
+              const jp = pf2.pos.clone().addScaledVector(pf2.right, -16.5);
+              jetty.position.set(jp.x, PHEWA_LEVEL_Y + 0.32, jp.z);
+              jetty.rotation.y = Math.atan2(pf2.right.x, pf2.right.z);
+              scene.add(jetty);
+            }
+            // East Shore (+right): Dense Pokhara Lakeside Hotels & Cafés!
+            if (i % 8 === 0) {
+              const hotel = lakesideTpl.clone(true);
+              const hp = pf2.pos.clone().addScaledVector(pf2.right, 18.0);
+              hotel.position.set(hp.x, pf2.pos.y - 0.1, hp.z);
+              hotel.rotation.y = Math.atan2(pf2.tangent.x, pf2.tangent.z) + Math.PI;
+              scene.add(hotel);
+              addObstacle(hp.x, hp.z, 5.8);
+            }
+          } else if (i % 12 === 0 && u > 0.10) {
+            // Lush Himalayan hillside trees along Prithvi / Nagdhunga / Sarangkot / Pumdikot!
+            const tp = pf2.pos.clone().addScaledVector(pf2.right, (i % 24 === 0 ? -1 : 1) * 20);
+            const tree = treeTpl.clone(true);
+            tree.position.set(tp.x, pf2.pos.y - 0.8, tp.z);
+            tree.rotation.y = (i * 1.4) % (Math.PI * 2);
+            scene.add(tree);
           }
         }
       }
 
-      // 4e. Iconic MUGLIN TRISHULI JHOLUNGE PUL (Nepali Suspension Footbridge with Prayer Flags!)
-      const mChowk = getChowkById('muglin');
-      const mf = roadFrames[Math.floor(mChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
+      // 4e. Iconic MUGLIN TRISHULI JHOLUNGE PUL (Anchored cleanly across narrow Trishuli Gorge!)
       const jBridge = jholungeTpl.clone(true);
-      jBridge.position.copy(mf.pos).addScaledVector(mf.right, -44);
-      jBridge.position.y = RIVER_LEVEL_Y + 6.5;
-      jBridge.rotation.y = Math.atan2(mf.tangent.x, mf.tangent.z);
+      jBridge.position.set(-690, RIVER_LEVEL_Y + 7.2, -92);
+      jBridge.rotation.y = Math.PI / 2 - 0.25;
       scene.add(jBridge);
+
+      // 4e2. MANAKAMANA CABLE CAR at Kurintar (Pylons + Elevated Cable + Gondolas!)
+      const ccMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metallic: 0.4 });
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metallic: 0.7 });
+      const ccT1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 16, 2.2), towerMat);
+      ccT1.position.set(-618, 12, -32);
+      const ccT2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 22, 2.2), towerMat);
+      ccT2.position.set(-635, 32, -118);
+      const cableGeo = new THREE.CylinderGeometry(0.12, 0.12, 92, 6);
+      const ccCable = new THREE.Mesh(cableGeo, towerMat);
+      ccCable.position.set(-626, 28, -75);
+      ccCable.rotation.x = Math.PI / 2 - 0.24;
+      ccCable.rotation.z = 0.18;
+      const gond1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.0, 2.2), ccMat);
+      gond1.position.set(-624, 24, -62);
+      const gond2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.0, 2.2), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+      gond2.position.set(-629, 31, -88);
+      scene.add(ccT1, ccT2, ccCable, gond1, gond2);
 
       // 4f. 3 Illuminated Forza-Style KATHMANDU HORIZON Festival Arches (Koteshwor, Airport, Kalanki!)
       ['koteshwor', 'airport', 'kalanki'].forEach((cid) => {
         const ch = getChowkById(cid);
-        const cf = roadFrames[Math.floor(((ch.u + 0.014) % 1) * ROAD_SAMPLES)];
+        const cf = roadFrames[Math.floor(((ch.u + 0.015) % 1) * ROAD_SAMPLES)];
         const arch = festArchTpl.clone(true);
         arch.position.set(cf.pos.x, cf.pos.y - 0.1, cf.pos.z);
         arch.rotation.y = Math.atan2(cf.tangent.x, cf.tangent.z);
         scene.add(arch);
       });
 
-      // 4g. Mountain Curve Chevron Signs (>>>) along Sindhuli, Muglin & Pumdikot Hairpins!
+      // 4g. Mountain Curve Chevron Signs (>>>) along Sindhuli Serpent Hairpins, Nagdhunga, Muglin & Pumdikot!
       const chevCanvas = document.createElement('canvas');
       chevCanvas.width = 128; chevCanvas.height = 128;
       const cc = chevCanvas.getContext('2d');
@@ -2675,59 +2879,101 @@
       const chevMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(chevCanvas), side: THREE.DoubleSide });
       const chevGeo = new THREE.PlaneGeometry(1.15, 1.15);
       const postGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6);
-      for (let i = 0; i < ROAD_SAMPLES; i += 8) {
-        const cf = roadFrames[i];
-        if (cf.region === 'sindhuli' || cf.region === 'muglin' || (cf.region === 'pokhara' && cf.pos.y >= 6.0)) {
-          const cp = cf.pos.clone().addScaledVector(cf.right, -SHOULDER_HALF_W + 0.6);
+      [prithviRoad, bpRoad].forEach((hr) => {
+        if (!hr) return;
+        for (let i = 12; i < hr.frames.length - 4; i += 8) {
+          const cf = hr.frames[i];
+          if (hr.id === 'prithvi' && cf.t >= 0.56 && cf.t <= 0.78) continue;
+          const cp = cf.pos.clone().addScaledVector(cf.right, -10.5);
           const post = new THREE.Mesh(postGeo, lampPoleMat);
           post.position.set(cp.x, cf.pos.y + 1.0, cp.z);
           const board = new THREE.Mesh(chevGeo, chevMat);
           board.position.set(cp.x, cf.pos.y + 1.9, cp.z);
           board.rotation.y = Math.atan2(cf.tangent.x, cf.tangent.z) + Math.PI;
           scene.add(post, board);
+          if (hr.id === 'bp' && i % 16 === 0) {
+            const tp = cf.pos.clone().addScaledVector(cf.right, 22);
+            const tree = treeTpl.clone(true);
+            tree.position.set(tp.x, cf.pos.y - 1.0, tp.z);
+            scene.add(tree);
+          }
         }
-      }
+      });
 
-      // 5. Colorful Wooden Pokhara Boats floating gently on Phewa Lake!
-      for (let b = 0; b < 12; b++) {
+      // 5. Colorful Wooden Pokhara Boats (Doonga) moored & floating off Barahi Ghat on Phewa Lake!
+      for (let b = 0; b < 14; b++) {
         const boat = boatTpl.clone(true);
-        const bx = -640 + (b % 4) * 68 + Math.sin(b * 2.1) * 18;
-        const bz = 650 + Math.floor(b / 4) * 58 + Math.cos(b * 1.7) * 16;
-        boat.position.set(bx, PHEWA_LEVEL_Y + 0.05, bz);
+        const bx = -1005 - (b % 4) * 34 + Math.sin(b * 2.1) * 10;
+        const bz = -240 + Math.floor(b / 4) * 42 + Math.cos(b * 1.7) * 12;
+        boat.position.set(bx, PHEWA_LEVEL_Y + 0.06, bz);
         boat.rotation.y = (b * 0.85) % (Math.PI * 2);
         boat.scale.set(1.25, 1.25, 1.25);
         scene.add(boat);
-        phewaBoats.push({ mesh: boat, phase: b * 0.9, baseY: PHEWA_LEVEL_Y + 0.05 });
+        phewaBoats.push({ mesh: boat, phase: b * 0.9, baseY: PHEWA_LEVEL_Y + 0.06 });
       }
 
-      // 6. Central Kathmandu Landmarks: Maitighar Mandala & 46m Dharahara Tower (grounded cleanly at y=0.38!)
+      // 6. REAL CENTRAL KATHMANDU & LALITPUR LANDMARKS (Exact Compass!)
+      // Maitighar Mandala (+35, KTM_Y, +95)
       const mandala = mandalaTpl.clone(true);
-      mandala.position.set(10, 0.42, 115);
+      mandala.position.set(35, KTM_Y + 0.02, 95);
       scene.add(mandala);
-      addObstacle(10, 115, 7.5);
+      addObstacle(35, 95, 7.5);
 
+      // Singha Durbar Neoclassical Government Palace (immediately NE of Maitighar!)
+      const sdMat = new THREE.MeshStandardMaterial({ color: 0xf1eee6, roughness: 0.55 });
+      const singhaDurbar = new THREE.Mesh(new THREE.BoxGeometry(42, 14, 24), sdMat);
+      singhaDurbar.position.set(92, KTM_Y + 7, 62);
+      const sdRoof = new THREE.Mesh(new THREE.BoxGeometry(44, 1.4, 26), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      sdRoof.position.set(92, KTM_Y + 14.5, 62);
+      scene.add(singhaDurbar, sdRoof);
+      addObstacle(92, 62, 18);
+
+      // Narayanhiti Palace Museum Gate (capping the NORTH end of Durbar Marg!)
+      const nPalace = new THREE.Mesh(new THREE.BoxGeometry(36, 13, 18), new THREE.MeshStandardMaterial({ color: 0xe2ddd2, roughness: 0.55 }));
+      nPalace.position.set(25, KTM_Y + 6.5, -125);
+      const nSpire = new THREE.Mesh(new THREE.ConeGeometry(4.5, 14, 4), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 }));
+      nSpire.position.set(25, KTM_Y + 20, -125);
+      scene.add(nPalace, nSpire);
+      addObstacle(25, -125, 15);
+
+      // Dharahara Tower at Sundhara (SW of Tundikhel!)
       const dharahara = dharaharaTpl.clone(true);
-      dharahara.position.set(-28, 0.36, 22);
+      dharahara.position.set(-42, KTM_Y - 0.05, 42);
       scene.add(dharahara);
-      addObstacle(-28, 22, 6.5);
+      addObstacle(-42, 42, 6.5);
 
-      // Populate Inner City Cross-Boulevards with Nepali Buildings & Trees (grounded flush at y=0.36, clear of junctions!)
-      const junctions = [
-        new THREE.Vector3(10, 0, 115),   // Maitighar
-        new THREE.Vector3(15, 0, -15),   // Durbar Marg
-        new THREE.Vector3(-28, 0, 22),   // Dharahara
+      // Kathmandu Durbar Square (Basantapur / Hanuman Dhoka — UNESCO Pagoda Cluster West of Dharahara!)
+      [[-102, 22], [-118, 36], [-94, 44]].forEach(([bx, bz], bi) => {
+        const bTemple = bi === 0 ? temple.clone(true) : newari.clone(true);
+        bTemple.position.set(bx, KTM_Y - 0.06, bz);
+        bTemple.scale.set(1.15, 1.15, 1.15);
+        scene.add(bTemple);
+        addObstacle(bx, bz, 6.0);
+      });
+
+      // Populate Inner City Boulevards (Newari brick in historic Basantapur/Patan, Modern concrete elsewhere; Tundikhel kept OPEN!)
+      const keepClear = [
+        new THREE.Vector3(35, 0, 95),   // Maitighar
+        new THREE.Vector3(92, 0, 62),   // Singha Durbar
+        new THREE.Vector3(-10, 0, 18),  // Tundikhel Open Park!
+        new THREE.Vector3(25, 0, -125), // Narayanhiti Palace
+        new THREE.Vector3(-42, 0, 42),  // Dharahara
+        new THREE.Vector3(-105, 0, 30), // Basantapur
+        new THREE.Vector3(68, 0, 192),  // Patan Durbar
       ];
       for (const r of extraRoads) {
+        if (r.isHighway) continue;
         for (let i = 10; i < r.frames.length - 10; i += 8) {
           const f = r.frames[i];
-          if (junctions.some((j) => Math.hypot(f.pos.x - j.x, f.pos.z - j.z) < 44)) continue;
+          if (keepClear.some((j) => Math.hypot(f.pos.x - j.x, f.pos.z - j.z) < 42)) continue;
           const angleY = Math.atan2(f.tangent.x, f.tangent.z);
+          const isHistoric = Math.hypot(f.pos.x + 100, f.pos.z - 25) < 90 || Math.hypot(f.pos.x - 55, f.pos.z - 195) < 85;
           [-1, 1].forEach((side) => {
-            const bp = f.pos.clone().addScaledVector(f.right, side * 16.8);
-            if (junctions.some((j) => Math.hypot(bp.x - j.x, bp.z - j.z) < 36)) return;
+            const bp = f.pos.clone().addScaledVector(f.right, side * 16.5);
+            if (keepClear.some((j) => Math.hypot(bp.x - j.x, bp.z - j.z) < 38)) return;
             const isTree = (i + (side > 0 ? 1 : 0)) % 3 === 0;
-            const bldg = isTree ? treeTpl.clone(true) : i % 2 === 0 ? newari.clone(true) : modern.clone(true);
-            bldg.position.set(bp.x, 0.36, bp.z); // Flush on valley ground — ZERO floating!
+            const bldg = isTree ? treeTpl.clone(true) : isHistoric ? newari.clone(true) : modern.clone(true);
+            bldg.position.set(bp.x, KTM_Y - 0.08, bp.z);
             bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
             scene.add(bldg);
             addObstacle(bp.x, bp.z, isTree ? 1.8 : 5.2);
@@ -2735,102 +2981,49 @@
         }
       }
 
-      // Cross-road ring junction points where we omit curbs/poles so every turn is wide open!
+      // Cross-road ring junction points kept wide open!
       const ringJunctions = [
-        new THREE.Vector3(230, 0, 220),   // Koteshwor
-        new THREE.Vector3(-275, 0, 170),  // Kalanki
-        new THREE.Vector3(65, 0, -285),   // Maharajgunj
-        new THREE.Vector3(165, 0, 375),   // Satdobato
-        new THREE.Vector3(-305, 0, -15),  // Swayambhu
-        new THREE.Vector3(260, 0, -155),  // Chabahil
+        new THREE.Vector3(235, 0, 160),   // Koteshwor
+        new THREE.Vector3(-245, 0, 130),  // Kalanki
+        new THREE.Vector3(55, 0, -265),   // Maharajgunj
+        new THREE.Vector3(35, 0, 270),    // Satdobato
+        new THREE.Vector3(-275, 0, -15),  // Swayambhu
+        new THREE.Vector3(220, 0, -185),  // Chabahil
+        new THREE.Vector3(275, 0, -70),   // Gaushala
       ];
 
-      // Place Kathmandu, Pokhara Lakeside, Pumdikot, Sindhuli & Muglin Scenery!
-      for (let i = 0; i < ROAD_SAMPLES; i += 3) {
+      // Place Modern Kathmandu Ring Road Commercial Buildings (Prayer flags ONLY near Chabahil/Bouddha & Swayambhu!)
+      const chChowk = getChowkById('chabahil');
+      const swChowk = getChowkById('swayambhu');
+      const aChowk = getChowkById('airport');
+      const gChowk = getChowkById('gaushala');
+      for (let i = 0; i < ROAD_SAMPLES; i += 4) {
         const f = roadFrames[i];
         const angleY = Math.atan2(f.tangent.x, f.tangent.z);
-
-        if (f.region === 'kathmandu') {
-          const nearJunction = ringJunctions.some((j) => Math.hypot(f.pos.x - j.x, f.pos.z - j.z) < 26);
-          if (!nearJunction) {
-            const seg = roadSeg.clone(true);
-            seg.position.set(f.pos.x, f.pos.y - 0.02, f.pos.z);
-            seg.rotation.y = angleY;
-            scene.add(seg);
-          }
-
-          const nearBouddha = Math.abs(f.u - bChowk.u) < 0.025;
-          const nearAirport = Math.abs(f.u - aChowk.u) < 0.03;
-
-          [-1, 1].forEach((side) => {
-            if (nearJunction) return;
-            if (side === 1 && (nearBouddha || nearAirport)) return;
-            const roll = (i + (side === 1 ? 4 : 0)) % 9;
-            let bldg;
-            let distOut = 18.0;
-            if (roll === 0) {
-              bldg = temple.clone(true);
-              distOut = 19.4;
-            } else if (roll % 2 === 1) {
-              bldg = newari.clone(true);
-              distOut = 17.4;
-            } else {
-              bldg = modern.clone(true);
-              distOut = 18.2;
-            }
-            const bp = f.pos.clone().addScaledVector(f.right, side * distOut);
-            bldg.position.set(bp.x, Math.min(f.pos.y - 0.1, 0.36), bp.z); // Flush grounded!
-            bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
-            scene.add(bldg);
-            addObstacle(bp.x, bp.z, 5.2);
-          });
-        } else if (f.region === 'pokhara') {
-          // Pokhara Lakeside Resorts on Right (+right) leaving Phewa Lake wide open on Left!
-          if (f.pos.y < 6.0 && i % 6 === 0) {
-            const hotel = lakesideTpl.clone(true);
-            const hp = f.pos.clone().addScaledVector(f.right, 18.5);
-            hotel.position.copy(hp);
-            hotel.rotation.y = angleY + Math.PI;
-            scene.add(hotel);
-            addObstacle(hp.x, hp.z, 5.8);
-          } else if (i % 6 === 0) {
-            // Lush Pumdikot hillside trees (keep clear around Shiva statue!)
-            const nearShiva = Math.abs(f.u - pChowk.u) < 0.025;
-            [-1, 1].forEach((side) => {
-              if (side === 1 && nearShiva) return;
-              const distOut = 23 + ((i * 5) % 14);
-              const tp = f.pos.clone().addScaledVector(f.right, side * distOut);
-              const tFrac = (distOut - SHOULDER_HALF_W) / (56 - SHOULDER_HALF_W);
-              const groundY = f.pos.y + (-14.5 - f.pos.y) * Math.min(1, tFrac);
-              const tree = treeTpl.clone(true);
-              tree.position.set(tp.x, groundY - 0.5, tp.z);
-              tree.rotation.y = (i * 1.4) % (Math.PI * 2);
-              scene.add(tree);
-            });
-          }
-        } else if (f.region === 'sindhuli' && i % 6 === 0) {
-          [-1, 1].forEach((side) => {
-            const distOut = 23 + ((i * 7 + (side > 0 ? 5 : 0)) % 14);
-            const tp = f.pos.clone().addScaledVector(f.right, side * distOut);
-            const tFrac = (distOut - SHOULDER_HALF_W) / (56 - SHOULDER_HALF_W);
-            const groundY = f.pos.y + (-14.5 - f.pos.y) * Math.min(1, tFrac);
-            const tree = treeTpl.clone(true);
-            tree.position.set(tp.x, groundY - 0.5, tp.z);
-            tree.rotation.y = (i * 1.7) % (Math.PI * 2);
-            const sc = 0.9 + ((i % 4) * 0.16);
-            tree.scale.set(sc, sc, sc);
-            scene.add(tree);
-          });
-        } else if (f.region === 'muglin' && i % 9 === 0) {
-          const tp = f.pos.clone().addScaledVector(f.right, 34);
-          const tree = treeTpl.clone(true);
-          tree.position.set(tp.x, f.pos.y + 18, tp.z);
-          tree.rotation.y = (i * 1.3) % (Math.PI * 2);
-          scene.add(tree);
+        const nearJunction = ringJunctions.some((j) => Math.hypot(f.pos.x - j.x, f.pos.z - j.z) < 28);
+        const nearPrayerZone = Math.abs(f.u - chChowk.u) < 0.04 || Math.abs(f.u - swChowk.u) < 0.04;
+        if (!nearJunction && nearPrayerZone) {
+          const seg = roadSeg.clone(true);
+          seg.position.set(f.pos.x, f.pos.y - 0.02, f.pos.z);
+          seg.rotation.y = angleY;
+          scene.add(seg);
         }
+        const nearAirportOrPashu = Math.abs(f.u - aChowk.u) < 0.06 || Math.abs(f.u - gChowk.u) < 0.05;
+        [-1, 1].forEach((side) => {
+          if (nearJunction) return;
+          if (side === 1 && nearAirportOrPashu) return; // Keep EAST clear for TIA Runway & Pashupatinath!
+          if (side === -1 && Math.abs(f.u - swChowk.u) < 0.05) return; // Keep INSIDE clear for Swayambhu Hill!
+          const isTree = (i + (side > 0 ? 2 : 0)) % 6 === 0;
+          const bldg = isTree ? treeTpl.clone(true) : modern.clone(true);
+          const bp = f.pos.clone().addScaledVector(f.right, side * 18.2);
+          bldg.position.set(bp.x, KTM_Y - 0.08, bp.z);
+          bldg.rotation.y = angleY + (side === -1 ? Math.PI : 0);
+          scene.add(bldg);
+          addObstacle(bp.x, bp.z, isTree ? 1.8 : 5.2);
+        });
       }
 
-      // 7. Kalanki Chowk Flyover / Underpass + Pashupatinath + Swayambhunath + Patan Durbar!
+      // 7. Kalanki Underpass/Flyover + Pashupatinath (EAST on Bagmati!) + Swayambhu (WOODED HILLTOP INSIDE!) + Patan Durbar (MANGAL BAZAR!)
       const kChowk = getChowkById('kalanki');
       const kf = roadFrames[Math.floor(kChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
       const kalankiFlyover = kalankiTpl.clone(true);
@@ -2838,31 +3031,32 @@
       kalankiFlyover.rotation.y = Math.atan2(kf.tangent.x, kf.tangent.z);
       scene.add(kalankiFlyover);
 
-      // Pashupatinath Temple beside Gaushala / Pashupati (grounded flush at y=0.36!)
+      // Pashupatinath Temple EAST of Gaushala Ring Road right on the sacred Bagmati River bank!
       const pashu = pashupatiTpl.clone(true);
-      pashu.position.set(222, 0.36, -45);
+      pashu.position.set(308, KTM_Y - 0.1, -66);
       pashu.scale.set(1.25, 1.25, 1.25);
       scene.add(pashu);
-      addObstacle(222, -45, 11);
+      addObstacle(308, -66, 11);
 
-      // Swayambhunath (Monkey Temple) Hilltop Stupa beside Swayambhu Chowk!
-      const swChowk = getChowkById('swayambhu');
-      const swf = roadFrames[Math.floor(swChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
+      // Swayambhunath (Monkey Temple) atop a REAL WOODED 22m HILLTOP INSIDE (EAST) of Ring Road!
+      const swHill = new THREE.Mesh(
+        new THREE.CylinderGeometry(16, 36, 22, 16),
+        new THREE.MeshStandardMaterial({ color: 0x2b4528, roughness: 0.94, flatShading: true })
+      );
+      swHill.position.set(-224, KTM_Y + 10.5, -18);
+      scene.add(swHill);
       const swayambhu = swayambhuTpl.clone(true);
-      swayambhu.position.copy(swf.pos).addScaledVector(swf.right, 38);
-      swayambhu.position.y = 0.36;
-      swayambhu.scale.set(1.25, 1.25, 1.25);
+      swayambhu.position.set(-224, KTM_Y + 21.5, -18);
+      swayambhu.scale.set(1.28, 1.28, 1.28);
       scene.add(swayambhu);
-      addObstacle(swayambhu.position.x, swayambhu.position.z, 12);
+      addObstacle(-224, -18, 22);
 
-      // Patan Durbar Square / Krishna Mandir on Lalitpur / Satdobato Ring Road!
-      const stChowk = getChowkById('satdobato');
-      const stf = roadFrames[Math.floor(stChowk.u * ROAD_SAMPLES) % ROAD_SAMPLES];
+      // Patan Durbar Square (Mangal Bazar) properly INSIDE Lalitpur (NORTH of Satdobato, EAST of Pulchowk!)
       const patan = patanTpl.clone(true);
-      patan.position.copy(stf.pos).addScaledVector(stf.right, -32);
-      patan.scale.set(1.2, 1.2, 1.2);
+      patan.position.set(74, KTM_Y - 0.08, 196);
+      patan.scale.set(1.25, 1.25, 1.25);
       scene.add(patan);
-      addObstacle(patan.position.x, patan.position.z, 10);
+      addObstacle(74, 196, 11);
 
       mountPlayerVehicle(selectedVehicle);
       spawnAITraffic();
@@ -3164,17 +3358,24 @@
     splashed = false;
     hideMarisOverlay();
 
-    const targetU =
-      regionKey === 'kathmandu' ? 0.0 :
-      regionKey === 'sindhuli' ? 0.84 :
-      regionKey === 'pokhara' ? 0.52 : 0.42;
-    const targetIdx = Math.floor(targetU * ROAD_SAMPLES) % ROAD_SAMPLES;
-    nearestIdx = targetIdx;
-    const f = roadFrames[targetIdx];
+    let f = roadFrames[0];
+    if (regionKey === 'pokhara') {
+      const ch = getChowkById('pokhara');
+      if (ch && ch.frame) f = ch.frame; // Eastern Lakeside facing NORTH toward Annapurna, Phewa Lake on LEFT!
+    } else if (regionKey === 'muglin') {
+      const ch = getChowkById('muglin');
+      if (ch && ch.frame) f = ch.frame; // Muglin Gorge facing West toward Pokhara, Trishuli River on RIGHT!
+    } else if (regionKey === 'sindhuli') {
+      const ch = getChowkById('dhulikhel');
+      if (ch && ch.frame) f = ch.frame; // BP Highway heading ESE into Sunkoshi & Sindhuli Serpent Hairpins!
+    } else {
+      nearestIdx = 0;
+      f = roadFrames[0]; // Koteshwor Chowk on Complete Kathmandu Ring Road!
+    }
 
     // NEPAL LEFT-HAND DRIVING: Spawn cleanly in the LEFT lane (-3.5)!
     playerPos.copy(f.pos).addScaledVector(f.right, -3.5);
-    playerPos.y = f.pos.y + 0.05;
+    playerPos.y = f.pos.y + 0.08;
     heading = Math.atan2(-f.tangent.x, -f.tangent.z);
     forwardVel = 0;
     lateralVel = 0;
@@ -3183,7 +3384,14 @@
     bodyPitch = 0;
     bodyRoll = 0;
 
-    // Clear any AI traffic too close to the spawn point so player never spawns inside a truck!
+    // Update authentic Nepali Provincial License Plate (Bagmati vs Gandaki!)
+    const plateEl = document.querySelector('.nepal-plate');
+    if (plateEl) {
+      plateEl.textContent = regionKey === 'pokhara'
+        ? 'ग १६ प २०८१ · GA 16 PA 2081 (GANDAKI)'
+        : 'बा ९९ प २०८१ · BA 99 PA 2081 (BAGMATI)';
+    }
+
     for (const ai of aiTraffic) {
       if (ai.mesh.position.distanceTo(playerPos) < 35) {
         ai.u = (ai.u + 0.035) % 1;
@@ -3195,10 +3403,10 @@
 
     if (state === 'playing') {
       const names = {
-        kathmandu: 'KOTESHWOR CHOWK · KATHMANDU RING ROAD',
-        sindhuli: 'SINDHULI BP HIGHWAY · MOUNTAIN CURVES',
-        muglin: 'MUGLIN CLIFFSIDE · TRISHULI RIVER',
-        pokhara: 'POKHARA LAKESIDE · PHEWA LAKE & PUMDIKOT SHIVA',
+        kathmandu: 'KOTESHWOR CHOWK · KATHMANDU RING ROAD (1,400m)',
+        sindhuli: 'DHULIKHEL → SINDHULI BP HIGHWAY · SERPENT HAIRPINS',
+        muglin: 'MUGLIN TRISHULI GORGE · PRITHVI HIGHWAY (260m)',
+        pokhara: 'POKHARA LAKESIDE · PHEWA LAKE & NORTH ANNAPURNA (822m)',
       };
       showQuip(names[regionKey], '#38bdf8');
     }
@@ -3608,7 +3816,7 @@
   // === PATHAO / INDRIVE RIDE-HAILING SYSTEM, TIHAR LIGHTS, POLICE CHASE & PHOTO MODE ===
   let activePathao = null; // { dest, timer, fare }
   function startPathaoRide() {
-    const curCh = getNearestChowk(roadFrames[nearestIdx].u);
+    const curCh = getNearestChowk(playerPos);
     const candidates = CHOWKS.filter((c) => c.id !== curCh.id && c.worldPos);
     const dest = candidates[Math.floor(Math.random() * candidates.length)];
     const distM = playerPos.distanceTo(dest.worldPos);
@@ -3700,14 +3908,25 @@
     return w;
   }
   function spawnInnerCityTraffic() {
-    const cityKeys = ['ktm_taxi', 'dio_scooter', 'micro', 'scorpio'];
+    const cityKeys = ['ktm_taxi', 'dio_scooter', 'micro', 'scorpio', 'tata', 'sajha_bus', 'tipper', 'pulsar220'];
     extraRoads.forEach((road, rIdx) => {
-      const k = cityKeys[rIdx % cityKeys.length];
-      const tpl = vehicleTemplates[k];
-      if (!tpl || !road.frames.length) return;
-      const mesh = tpl.clone(true);
-      scene.add(mesh);
-      innerCityAI.push({ road, t: 0.15 + rIdx * 0.2, dir: 1, mesh, wheels: collectWheels(mesh), key: k, radius: CAR_SPECS[k].radius });
+      const count = road.isHighway ? (isLowRAM ? 3 : 5) : 1;
+      for (let c = 0; c < count; c++) {
+        const k = cityKeys[(rIdx * 3 + c) % cityKeys.length];
+        const tpl = vehicleTemplates[k];
+        if (!tpl || !road.frames.length) continue;
+        const mesh = tpl.clone(true);
+        scene.add(mesh);
+        innerCityAI.push({
+          road,
+          t: (0.10 + (c / Math.max(1, count)) * 0.78) % 0.92,
+          dir: c % 2 === 0 ? 1 : -1,
+          mesh,
+          wheels: collectWheels(mesh),
+          key: k,
+          radius: CAR_SPECS[k].radius,
+        });
+      }
     });
   }
 
@@ -3807,29 +4026,82 @@
     return bestI;
   }
 
+  // Multi-Highway Geographic GPS Router (Routes seamlessly across Ring Road, Prithvi/Pokhara & BP/Sindhuli!)
+  function findNearestAnyRoadFrame(x, z) {
+    let best = { distSq: Infinity, frame: roadFrames[0], road: null, idx: 0 };
+    for (let i = 0; i < ROAD_SAMPLES; i += 2) {
+      const f = roadFrames[i];
+      const d = (f.pos.x - x) ** 2 + (f.pos.z - z) ** 2;
+      if (d < best.distSq) best = { distSq: d, frame: f, road: null, idx: i };
+    }
+    for (const r of extraRoads) {
+      for (let i = 0; i < r.frames.length; i += 2) {
+        const f = r.frames[i];
+        const d = (f.pos.x - x) ** 2 + (f.pos.z - z) ** 2;
+        if (d < best.distSq) best = { distSq: d, frame: f, road: r, idx: i };
+      }
+    }
+    return best;
+  }
+
   function computeGpsRoutePoints() {
     if (!gpsWaypoint) return [];
-    const startIdx = findNearestRoadIndex(playerPos.x, playerPos.z);
-    const endIdx = gpsWaypoint.roadIdx;
-    const fwdSteps = (endIdx - startIdx + ROAD_SAMPLES) % ROAD_SAMPLES;
-    const bwdSteps = (startIdx - endIdx + ROAD_SAMPLES) % ROAD_SAMPLES;
-    const stepDir = fwdSteps <= bwdSteps ? 1 : -1;
-    const totalSteps = Math.min(fwdSteps, bwdSteps);
-
+    const sHit = findNearestAnyRoadFrame(playerPos.x, playerPos.z);
+    const eHit = findNearestAnyRoadFrame(gpsWaypoint.x, gpsWaypoint.z);
     const pts = [{ x: playerPos.x, z: playerPos.z }];
-    const stride = Math.max(1, Math.floor(totalSteps / 90));
-    for (let s = 0; s <= totalSteps; s += stride) {
-      const idx = (startIdx + stepDir * s + ROAD_SAMPLES) % ROAD_SAMPLES;
+
+    // Same highway branch -> follow exact branch polyline!
+    if (sHit.road && eHit.road && sHit.road === eHit.road) {
+      const fArr = sHit.road.frames;
+      const step = eHit.idx >= sHit.idx ? 1 : -1;
+      for (let i = sHit.idx; step > 0 ? i <= eHit.idx : i >= eHit.idx; i += step * 3) {
+        pts.push({ x: fArr[i].pos.x, z: fArr[i].pos.z });
+      }
+      pts.push({ x: gpsWaypoint.x, z: gpsWaypoint.z });
+      return pts;
+    }
+
+    // Both on Ring Road -> shortest arc around Ring Road!
+    if (!sHit.road && !eHit.road) {
+      const fwd = (eHit.idx - sHit.idx + ROAD_SAMPLES) % ROAD_SAMPLES;
+      const bwd = (sHit.idx - eHit.idx + ROAD_SAMPLES) % ROAD_SAMPLES;
+      const dir = fwd <= bwd ? 1 : -1;
+      const tot = Math.min(fwd, bwd);
+      const stride = Math.max(1, Math.floor(tot / 60));
+      for (let s = 0; s <= tot; s += stride) {
+        const idx = (sHit.idx + dir * s + ROAD_SAMPLES) % ROAD_SAMPLES;
+        pts.push({ x: roadFrames[idx].pos.x, z: roadFrames[idx].pos.z });
+      }
+      pts.push({ x: gpsWaypoint.x, z: gpsWaypoint.z });
+      return pts;
+    }
+
+    // Cross-region route (e.g., Pokhara -> Kathmandu -> Sindhuli): trace branch -> Ring Road junction -> target branch!
+    if (sHit.road) {
+      for (let i = sHit.idx; i >= 0; i -= 4) pts.push({ x: sHit.road.frames[i].pos.x, z: sHit.road.frames[i].pos.z });
+    }
+    const rStart = findNearestRoadIndex(pts[pts.length - 1].x, pts[pts.length - 1].z);
+    const rEndPt = eHit.road ? eHit.road.frames[0].pos : eHit.frame.pos;
+    const rEnd = findNearestRoadIndex(rEndPt.x, rEndPt.z);
+    const fwd = (rEnd - rStart + ROAD_SAMPLES) % ROAD_SAMPLES;
+    const bwd = (rStart - rEnd + ROAD_SAMPLES) % ROAD_SAMPLES;
+    const dir = fwd <= bwd ? 1 : -1;
+    const tot = Math.min(fwd, bwd);
+    for (let s = 0; s <= tot; s += Math.max(1, Math.floor(tot / 45))) {
+      const idx = (rStart + dir * s + ROAD_SAMPLES) % ROAD_SAMPLES;
       pts.push({ x: roadFrames[idx].pos.x, z: roadFrames[idx].pos.z });
+    }
+    if (eHit.road) {
+      for (let i = 0; i <= eHit.idx; i += 4) pts.push({ x: eHit.road.frames[i].pos.x, z: eHit.road.frames[i].pos.z });
     }
     pts.push({ x: gpsWaypoint.x, z: gpsWaypoint.z });
     return pts;
   }
 
   function setGpsWaypoint(x, z, name, np = '') {
-    const roadIdx = findNearestRoadIndex(x, z);
-    const y = roadFrames[roadIdx].pos.y;
-    gpsWaypoint = { x, y, z, name: name.toUpperCase(), np, roadIdx };
+    const hit = findNearestAnyRoadFrame(x, z);
+    const y = hit.frame.pos.y;
+    gpsWaypoint = { x, y, z, name: name.toUpperCase(), np, frame: hit.frame, roadIdx: findNearestRoadIndex(x, z) };
     gpsBeaconGroup.position.set(x, y, z);
     gpsBeaconGroup.visible = true;
     if (gpsNavPill) gpsNavPill.classList.remove('hidden');
@@ -3857,8 +4129,11 @@
 
   const MAP_DESTINATIONS = [
     ...CHOWKS.map((c) => ({ id: c.id, en: c.en, np: c.np, short: c.short, getPos: () => c.worldPos })),
-    { id: 'dharahara', en: 'DHARAHARA TOWER', np: 'धरहरा', short: 'DHR', getPos: () => new THREE.Vector3(-28, 0.46, 22) },
-    { id: 'maitighar', en: 'MAITIGHAR MANDALA', np: 'माइतीघर मण्डला', short: 'MTG', getPos: () => new THREE.Vector3(10, 0.46, 115) },
+    { id: 'dharahara', en: 'DHARAHARA · SUNDHARA', np: 'धरहरा · सुन्धारा', short: 'DHR', getPos: () => new THREE.Vector3(-42, KTM_Y, 42) },
+    { id: 'basantapur', en: 'KATHMANDU DURBAR SQ', np: 'बसन्तपुर दरबार', short: 'BSN', getPos: () => new THREE.Vector3(-102, KTM_Y, 24) },
+    { id: 'maitighar', en: 'MAITIGHAR MANDALA', np: 'माइतीघर मण्डला', short: 'MTG', getPos: () => new THREE.Vector3(35, KTM_Y, 95) },
+    { id: 'patan', en: 'PATAN DURBAR SQ', np: 'पाटन दरबार स्क्वायर', short: 'PTN', getPos: () => new THREE.Vector3(74, KTM_Y, 196) },
+    { id: 'bouddha', en: 'BOUDDHANATH STUPA', np: 'बौद्धनाथ स्तुप', short: 'BDS', getPos: () => new THREE.Vector3(328, KTM_Y, -242) },
   ];
 
   function refreshWorldMapSidebar() {
@@ -3912,26 +4187,29 @@
     for (let gy = 0; gy < H; gy += 45) { wmCtx.beginPath(); wmCtx.moveTo(0, gy); wmCtx.lineTo(W, gy); wmCtx.stroke(); }
 
     // Kathmandu Valley urban zone tint
-    const [kx, kz] = toScreen(0, 20);
+    const [kx, kz] = toScreen(5, 10);
     wmCtx.fillStyle = 'rgba(51, 65, 85, 0.42)';
     wmCtx.beginPath();
     wmCtx.arc(kx, kz, 315 * scale, 0, Math.PI * 2);
     wmCtx.fill();
 
-    // Water Bodies (Phewa Lake, Trishuli River, Sunkoshi River)
+    // True Compass Water Bodies: Phewa Lake (West of Pokhara), Trishuli (North of Muglin), Sunkoshi (NE of Sindhuli), Bagmati (KTM)!
     wmCtx.fillStyle = '#1d4f7a';
-    const [plx, plz] = toScreen(-540, 760);
+    const [plx, plz] = toScreen(-1165, -175);
     wmCtx.beginPath();
-    wmCtx.ellipse(plx, plz, 240 * scale, 165 * scale, -0.15, 0, Math.PI * 2);
+    wmCtx.ellipse(plx, plz, 240 * scale, 155 * scale, 0, 0, Math.PI * 2);
     wmCtx.fill();
-    const [trx, trz] = toScreen(-540, 360);
-    wmCtx.beginPath();
-    wmCtx.ellipse(trx, trz, 180 * scale, 90 * scale, 0.4, 0, Math.PI * 2);
-    wmCtx.fill();
-    const [skx, skz] = toScreen(640, 260);
-    wmCtx.beginPath();
-    wmCtx.ellipse(skx, skz, 120 * scale, 180 * scale, -0.25, 0, Math.PI * 2);
-    wmCtx.fill();
+    wmCtx.strokeStyle = '#1d4f7a';
+    wmCtx.lineWidth = Math.max(4, 24 * scale);
+    wmCtx.lineCap = 'round';
+    [[[-420, -45], [-640, -68], [-710, -102], [-775, -185]], [[620, 220], [730, 275], [835, 335], [935, 395]], [[345, -145], [315, -65], [18, 138], [-155, 225]]].forEach((riv) => {
+      wmCtx.beginPath();
+      riv.forEach(([rx, rz], ri) => {
+        const [sx, sy] = toScreen(rx, rz);
+        if (ri === 0) wmCtx.moveTo(sx, sy); else wmCtx.lineTo(sx, sy);
+      });
+      wmCtx.stroke();
+    });
 
     // GTA V Thick Outlined Road Network
     const drawPath = (pts, width, color) => {
@@ -4054,9 +4332,9 @@
   if (wmapTpBtn) {
     wmapTpBtn.addEventListener('click', () => {
       if (!gpsWaypoint) return;
-      const f = roadFrames[gpsWaypoint.roadIdx];
-      nearestIdx = gpsWaypoint.roadIdx;
+      const f = gpsWaypoint.frame || roadFrames[gpsWaypoint.roadIdx];
       playerPos.copy(f.pos).addScaledVector(f.right, -3.5);
+      playerPos.y = f.pos.y + 0.08;
       heading = Math.atan2(-f.tangent.x, -f.tangent.z);
       forwardVel = 0;
       lateralVel = 0;
@@ -4072,11 +4350,10 @@
       const sy = ((e.clientY - rect.top) / rect.height) * worldMapCanvas.height;
       const { toWorld } = getWorldMapTransform();
       const [wx, wz] = toWorld(sx, sy);
-      // Snap to nearest landmark if within 65m, otherwise drop custom GPS pin snapped to nearest road!
       let snapped = null;
       for (const d of MAP_DESTINATIONS) {
         const pos = d.getPos();
-        if (pos && Math.hypot(pos.x - wx, pos.z - wz) < 65) {
+        if (pos && Math.hypot(pos.x - wx, pos.z - wz) < 75) {
           snapped = { x: pos.x, z: pos.z, en: d.en, np: d.np };
           break;
         }
@@ -4084,9 +4361,9 @@
       if (snapped) {
         setGpsWaypoint(snapped.x, snapped.z, snapped.en, snapped.np);
       } else {
-        const rIdx = findNearestRoadIndex(wx, wz);
-        const rf = roadFrames[rIdx];
-        const ch = getNearestChowk(rf.u);
+        const hit = findNearestAnyRoadFrame(wx, wz);
+        const rf = hit.frame;
+        const ch = getNearestChowk(rf.pos);
         setGpsWaypoint(rf.pos.x, rf.pos.z, `NEAR ${ch.en}`, ch.np);
       }
     });
@@ -4127,12 +4404,12 @@
       return [cx + rx, cy + ry];
     };
 
-    // Draw Water Bodies (Phewa Lake, Trishuli, Sunkoshi)
+    // Draw True Compass Water Bodies on Radar (Phewa Lake West of Pokhara, Trishuli, Sunkoshi)
     mmCtx.fillStyle = '#1b4d78';
     [
-      [-540, 760, 230, 160],
-      [-540, 360, 175, 90],
-      [640, 260, 115, 175],
+      [-1165, -175, 240, 155],
+      [-640, -78, 120, 35],
+      [780, 305, 130, 35],
     ].forEach(([wx, wz, rx, rz]) => {
       const [sx, sy] = toRadar(wx, wz);
       mmCtx.beginPath();
@@ -4394,11 +4671,10 @@
           policePatrol.pos.x += (toPx / dP) * pSpd * dt;
           policePatrol.pos.z += (toPz / dP) * pSpd * dt;
           resolveObstacles(policePatrol.pos, 1.75, false);
-          // Ground cleanly to nearest road frame or valley floor (never flies over cliffs!)
-          const pIdx = findNearestRoadIndex(policePatrol.pos.x, policePatrol.pos.z);
-          const pf = roadFrames[pIdx];
-          const inKtmP = Math.hypot(policePatrol.pos.x, policePatrol.pos.z - 20) < 310;
-          policePatrol.pos.y = inKtmP ? 0.46 : pf.pos.y + 0.05;
+          // Ground cleanly to nearest highway/Ring Road frame or valley floor (never flies over cliffs!)
+          const pHit = findNearestAnyRoadFrame(policePatrol.pos.x, policePatrol.pos.z);
+          const inKtmP = Math.hypot(policePatrol.pos.x - 5, policePatrol.pos.z - 10) < 312;
+          policePatrol.pos.y = inKtmP ? KTM_Y : pHit.frame.pos.y + 0.08;
           policePatrol.heading = Math.atan2(-toPx, -toPz);
         } else if (dP > 0.1 && playerMode === 'driving' && !isBikeCrashed) {
           // Physical bumper nudge (or bike wipeout if rammed hard by Police SUV!)
@@ -4645,7 +4921,7 @@
             wantedLevel = 0;
             updateWantedHUD();
             for (const n of npcs) n.aggro = false;
-            playerPos.set(10, 0.55, 115);
+            playerPos.set(35, KTM_Y + 0.1, 95);
             setTimeout(hideMarisOverlay, 2400);
           }
         }
@@ -4767,14 +5043,15 @@
       }
       resolveObstacles(playerPos, 0.55, false);
 
-      // Keep smooth ground height on any road or valley floor
+      // Keep smooth ground height on Ring Road, Prithvi/Pokhara, BP/Sindhuli or Kathmandu/Pokhara Plains!
       nearestIdx = findNearestFrame(playerPos, nearestIdx);
       const nf = roadFrames[nearestIdx];
       const eh = queryExtraRoads(playerPos);
-      const inKtm = Math.hypot(playerPos.x, playerPos.z - 20) < 310;
-      const groundY = eh.dist < 7.5 && eh.frame ? eh.frame.pos.y + eh.road.yBias
+      const inKtm = Math.hypot(playerPos.x - 5, playerPos.z - 10) < 312;
+      const inPkr = Math.hypot(playerPos.x - (-835), playerPos.z - (-180)) < 165;
+      const groundY = eh.frame && eh.dist < 18 ? eh.frame.pos.y + eh.road.yBias
         : Math.abs(_toP.subVectors(playerPos, nf.pos).dot(nf.right)) < SHOULDER_HALF_W + 2 ? nf.pos.y + 0.05
-        : inKtm ? 0.42 : nf.pos.y;
+        : inKtm ? KTM_Y - 0.04 : inPkr ? 8.15 : nf.pos.y;
       playerPos.y += (groundY - playerPos.y) * (1 - Math.exp(-16 * dt));
 
       if (playerCharGroup) {
@@ -4937,13 +5214,13 @@
       camera.lookAt(playerPos);
 
       if (fallTimer >= 2.9) {
-        // Recover cleanly back onto the left lane!
-        const f = roadFrames[nearestIdx];
+        // Recover cleanly back onto the nearest highway/Ring Road left lane!
+        const f = findNearestAnyRoadFrame(playerPos.x, playerPos.z).frame;
         isFalling = false;
         splashed = false;
         hideMarisOverlay();
         playerPos.copy(f.pos).addScaledVector(f.right, -3.5);
-        playerPos.y = f.pos.y + 0.05;
+        playerPos.y = f.pos.y + 0.08;
         heading = Math.atan2(-f.tangent.x, -f.tangent.z);
         forwardVel = 0;
         lateralVel = 0;
@@ -4968,12 +5245,16 @@
     const latOffset = _toP.dot(frame.right);
     const absLat = Math.abs(latOffset);
 
-    // Check GTA-style extra cross-city roads & open Kathmandu Valley free-roam!
+    // Check GTA-style extra highways/boulevards & open Kathmandu/Pokhara Valley free-roam!
     const extraHit = queryExtraRoads(playerPos);
-    const onExtraRoad = extraHit.dist < 7.2;
-    const inKtmValley = Math.hypot(playerPos.x, playerPos.z - 20) < 310;
-    const isOffRoad = !onExtraRoad && absLat > ROAD_HALF_W;
-    const isMuglinGravel = !onExtraRoad && !inKtmValley && frame.region === 'muglin';
+    const useExtraRoad = extraHit.frame && (extraHit.dist < absLat || extraHit.dist < 24);
+    const activeFrame = useExtraRoad ? extraHit.frame : frame;
+    const activeRegion = activeFrame.region || 'kathmandu';
+    const onExtraRoad = useExtraRoad && extraHit.dist < 10.5;
+    const inKtmValley = Math.hypot(playerPos.x - 5, playerPos.z - 10) < 312;
+    const inPokharaPlain = Math.hypot(playerPos.x - (-835), playerPos.z - (-180)) < 165;
+    const isOffRoad = useExtraRoad ? extraHit.dist > 7.4 : absLat > ROAD_HALF_W;
+    const isMuglinGravel = activeRegion === 'muglin';
 
     // === 1. Longitudinal Physics with Strict Per-Vehicle Speed Limiter ===
     const absSpeed = Math.abs(forwardVel);
@@ -5074,46 +5355,55 @@
     playerPos.addScaledVector(_right, lateralVel * dt);
     resolveObstacles(playerPos, spec.radius, true);
 
-    // Smooth Interpolated Ground Elevation (Fixes hill-climb stepping glitch + supports inner city free-roam!)
+    // Smooth Interpolated Ground Elevation across Ring Road, Prithvi/Pokhara, BP/Sindhuli & Kathmandu/Pokhara Plains!
     let targetY;
-    if (onExtraRoad && extraHit.frame) {
-      targetY = extraHit.frame.pos.y + extraHit.road.yBias;
+    if (useExtraRoad && extraHit.frame) {
+      const fArr = extraHit.road.frames;
+      const nIdx = Math.min(fArr.length - 1, extraHit.idx + 1);
+      const f0 = fArr[extraHit.idx];
+      const f1 = fArr[nIdx];
+      const segVec = _slope.subVectors(f1.pos, f0.pos);
+      const segLenSq = Math.max(0.01, segVec.x * segVec.x + segVec.z * segVec.z);
+      const tProj = Math.max(0, Math.min(1, ((playerPos.x - f0.pos.x) * segVec.x + (playerPos.z - f0.pos.z) * segVec.z) / segLenSq));
+      targetY = f0.pos.y + (f1.pos.y - f0.pos.y) * tProj + extraHit.road.yBias;
     } else if (absLat <= SHOULDER_HALF_W + 2) {
-      // Smooth fractional interpolation between adjacent main-road frames
       const segVec = _slope.subVectors(nextFrame.pos, frame.pos);
       const segLenSq = Math.max(0.01, segVec.x * segVec.x + segVec.z * segVec.z);
       const tProj = Math.max(0, Math.min(1, ((playerPos.x - frame.pos.x) * segVec.x + (playerPos.z - frame.pos.z) * segVec.z) / segLenSq));
-      const interpY = frame.pos.y + (nextFrame.pos.y - frame.pos.y) * tProj;
-      targetY = interpY + (isOffRoad ? -0.04 : 0.05);
+      targetY = frame.pos.y + (nextFrame.pos.y - frame.pos.y) * tProj + (isOffRoad ? -0.04 : 0.05);
     } else if (inKtmValley) {
-      targetY = 0.42; // Flat Kathmandu Valley free-roam ground!
+      targetY = KTM_Y - 0.04;
+    } else if (inPokharaPlain) {
+      targetY = 8.15;
     } else {
-      targetY = frame.pos.y - 0.05;
+      targetY = activeFrame.pos.y - 0.05;
     }
     playerPos.y += (targetY - playerPos.y) * (1 - Math.exp(-16 * dt));
 
-    // Check Cliff-Edge Plunge on Outer Gorge/Lake Sides (Muglin, Sindhuli & Pokhara!)
-    const updatedOffset = _toP.subVectors(playerPos, frame.pos).dot(frame.right);
-    if (!inKtmValley && !onExtraRoad && (frame.region === 'muglin' || frame.region === 'sindhuli' || frame.region === 'pokhara') && updatedOffset < -(SHOULDER_HALF_W + 0.6)) {
-      triggerRiverFall(_fwd, _right, frame.region);
-      renderer.render(scene, camera);
-      return;
-    }
-
-    // GTA-Style Open Free-Roam inside Kathmandu Valley! Only clamp outer mountain/cliff walls!
-    if (!inKtmValley && !onExtraRoad) {
-      const maxBound = SHOULDER_HALF_W - spec.radius * 0.65;
-      if (updatedOffset > maxBound) {
-        playerPos.addScaledVector(frame.right, maxBound - updatedOffset);
+    // Accurate Geographic Water/Gorge Plunge Detection (Phewa Lake West, Trishuli North, Sunkoshi NE!)
+    if (!inKtmValley && useExtraRoad && extraHit.road && extraHit.road.isHighway && extraHit.frame) {
+      const hLat = _toP.subVectors(playerPos, extraHit.frame.pos).dot(extraHit.frame.right);
+      const uH = extraHit.frame.t || 0;
+      const inPhewaDrop = extraHit.road.id === 'prithvi' && uH >= 0.54 && uH <= 0.80 && hLat < -(SHOULDER_HALF_W + 1.0);
+      const inTrishuliDrop = extraHit.road.id === 'prithvi' && uH >= 0.16 && uH <= 0.48 && hLat > (SHOULDER_HALF_W + 1.5);
+      const inSunkoshiDrop = extraHit.road.id === 'bp' && uH >= 0.42 && hLat < -(SHOULDER_HALF_W + 1.5);
+      if (inPhewaDrop || inTrishuliDrop || inSunkoshiDrop) {
+        triggerRiverFall(_fwd, _right, inPhewaDrop ? 'pokhara' : inTrishuliDrop ? 'muglin' : 'sindhuli');
+        renderer.render(scene, camera);
+        return;
+      }
+      // Muglin LEFT (South) rocky cliff wall clamp
+      if (extraHit.road.id === 'prithvi' && uH >= 0.16 && uH <= 0.46 && hLat < -(SHOULDER_HALF_W - spec.radius * 0.65)) {
+        const minB = -(SHOULDER_HALF_W - spec.radius * 0.65);
+        playerPos.addScaledVector(extraHit.frame.right, minB - hLat);
         if (spec.isBike && !isBikeCrashed && Math.abs(forwardVel) >= 16.0) {
-          triggerBikeFall(-frame.right.x, -frame.right.z, Math.abs(forwardVel), 'CLIFF WALL WIPEOUT');
+          triggerBikeFall(extraHit.frame.right.x, extraHit.frame.right.z, Math.abs(forwardVel), 'CLIFF WALL WIPEOUT');
           renderer.render(scene, camera);
           return;
         }
-        forwardVel *= 0.88;
-        lateralVel = Math.min(0, lateralVel * -0.25);
+        forwardVel *= 0.86;
+        lateralVel *= -0.25;
         shakeTimer = Math.max(shakeTimer, 0.12);
-        suspVel = -1.2;
       }
     }
 
@@ -5399,16 +5689,16 @@
     hudSpeed.textContent = String(Math.round(speedKmh));
     hudGear.textContent = String(currentGear);
 
-    // === Live Chowk / Inner City Boulevard Zone Pill & Active Quest Progress ===
-    if (onExtraRoad && extraHit.road) {
+    // === Live Chowk / Highway Zone Pill, Provincial Plate & Active Region ===
+    const curChowk = getNearestChowk(playerPos);
+    if (useExtraRoad && extraHit.road && !extraHit.road.isHighway) {
       zonePill.textContent = `${extraHit.road.name} · ${extraHit.road.np}`;
-    } else if (inKtmValley && absLat > 16) {
+    } else if (inKtmValley && absLat > 16 && !onExtraRoad) {
       zonePill.textContent = 'CENTRAL KATHMANDU · FREE ROAM';
     } else {
-      const curChowk = getNearestChowk(frame.u);
       zonePill.textContent = `${curChowk.en} · ${curChowk.np}`;
     }
-    document.querySelectorAll('.ft-btn').forEach((b) => b.classList.toggle('active', b.dataset.region === frame.region));
+    document.querySelectorAll('.ft-btn').forEach((b) => b.classList.toggle('active', b.dataset.region === activeRegion));
 
     // Animate & check active Quest
     beaconRing.rotation.z += dt * 2.2;
@@ -5427,7 +5717,7 @@
       questBarFill.style.width = `${Math.min(100, (speedKmh / reqKmh) * 100)}%`;
       if (distM < 32 && speedKmh >= reqKmh) completeCurrentQuest();
     } else if (q.type === 'drift') {
-      if (frame.region === q.targetRegion && isDrifting) {
+      if (activeRegion === q.targetRegion && isDrifting) {
         questProgress += 160 * dt;
       }
       questDescEl.textContent = `Drift on Sindhuli BP Hwy: ${Math.round(questProgress)} / ${q.goal} pts`;

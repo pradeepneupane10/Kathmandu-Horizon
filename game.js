@@ -3574,9 +3574,11 @@
     window.horizonAudio.startEngine();
     window.horizonAudio.playHorn(CAR_SPECS[selectedVehicle].audioType);
     showQuip(`DRIVING ${CAR_SPECS[selectedVehicle].name.toUpperCase()} 🇳🇵`, '#f5b700');
+    lockMouseCursor();
   }
 
   function openGarage() {
+    unlockMouseCursor();
     state = 'menu';
     playerMode = 'driving';
     playerRoot.visible = true;
@@ -3655,19 +3657,77 @@
     if (k === '4' && state === 'playing') teleportToRegion('pokhara');
   });
 
-  // === GTA 360° Touch-Drag & Mouse-Drag Camera Look (On Foot, Driving Orbit & Photo Mode!) ===
+  // === GTA 360° Pointer-Lock Mouse Look (Hides Cursor In-Game!) + Touch-Drag Camera ===
   let onFootPitch = 0.08;
   let driveOrbitYaw = 0;
   let driveOrbitPitch = 0.14;
   let driveOrbitIdle = 0;
   let isPhotoMode = false;
+  let isMouseLocked = false;
   let lookPointerId = null;
   let lookLastX = 0;
   let lookLastY = 0;
   let lookDragDist = 0;
 
+  function lockMouseCursor() {
+    if (isMobileMode || isTouchHW || state !== 'playing' || isWorldMapOpen) return;
+    if (document.pointerLockElement === renderer.domElement) return;
+    try {
+      const res = renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+      if (res && typeof res.catch === 'function') res.catch(() => {});
+    } catch (_) {}
+  }
+
+  function unlockMouseCursor() {
+    try {
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+    } catch (_) {}
+  }
+
+  document.addEventListener('pointerlockchange', () => {
+    isMouseLocked = document.pointerLockElement === renderer.domElement;
+    document.body.classList.toggle('mouse-locked', isMouseLocked);
+    if (isMouseLocked) {
+      lookPointerId = null;
+      if (hudMoreMenu) hudMoreMenu.classList.add('hidden');
+      showQuip('MOUSE CAMERA LOCKED (CURSOR HIDDEN) · [ESC] FOR CURSOR', '#38bdf8');
+    } else if (state === 'playing' && !isWorldMapOpen) {
+      showQuip('CURSOR SHOWN · CLICK ROAD TO HIDE CURSOR & LOOK', '#cbd5e1');
+    }
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!isMouseLocked || state !== 'playing' || isWorldMapOpen) return;
+    const dx = e.movementX || 0;
+    const dy = e.movementY || 0;
+    if (Math.abs(dx) > 220 || Math.abs(dy) > 220) return;
+    if (isPhotoMode || playerMode === 'driving') {
+      driveOrbitYaw -= dx * 0.0038;
+      driveOrbitPitch = Math.max(-0.22, Math.min(0.72, driveOrbitPitch + dy * 0.0030));
+      driveOrbitIdle = 2.6;
+    } else if (playerMode === 'onfoot') {
+      heading -= dx * 0.0035;
+      onFootPitch = Math.max(-0.55, Math.min(0.65, onFootPitch + dy * 0.0030));
+    }
+  });
+
+  renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
   renderer.domElement.addEventListener('pointerdown', (e) => {
     if (state !== 'playing' || isWorldMapOpen) return;
+    if (e.pointerType === 'mouse' && !isMobileMode) {
+      if (isMouseLocked) {
+        if (e.button === 0 && !isPhotoMode && playerMode === 'onfoot') {
+          firePlayerGun();
+        } else if (e.button === 2 && playerMode === 'driving') {
+          driveOrbitYaw = 0;
+          driveOrbitPitch = 0.14;
+          driveOrbitIdle = 0;
+        }
+        return;
+      }
+      lockMouseCursor();
+    }
     lookPointerId = e.pointerId;
     lookLastX = e.clientX;
     lookLastY = e.clientY;
@@ -3676,6 +3736,7 @@
   });
 
   renderer.domElement.addEventListener('pointermove', (e) => {
+    if (isMouseLocked) return;
     if (lookPointerId === null || e.pointerId !== lookPointerId) return;
     if (state !== 'playing' || isWorldMapOpen) return;
     const dx = e.clientX - lookLastX;
@@ -3698,7 +3759,7 @@
     const wasTap = lookDragDist < 10;
     lookPointerId = null;
     try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (_) {}
-    if (wasTap && e.button === 0 && !isMobileMode && !isPhotoMode && state === 'playing' && playerMode === 'onfoot') {
+    if (wasTap && !isMouseLocked && e.button === 0 && !isMobileMode && !isPhotoMode && state === 'playing' && playerMode === 'onfoot') {
       firePlayerGun();
     }
   }
@@ -4371,6 +4432,7 @@
 
   function openWorldMap() {
     if (!worldMapModal || state !== 'playing') return;
+    unlockMouseCursor();
     isWorldMapOpen = true;
     worldMapModal.classList.remove('hidden');
     refreshWorldMapSidebar();
@@ -5884,22 +5946,39 @@
     cockpitGroup.visible = isCockpit && !spec.isBike;
     if (activeVehicleMesh) activeVehicleMesh.visible = !isCockpit || spec.isBike;
 
+    if (driveOrbitIdle > 0) {
+      driveOrbitIdle -= dt;
+    } else if (Math.abs(forwardVel) >= 1.5 || !isMouseLocked) {
+      driveOrbitYaw *= Math.exp(-4.5 * dt);
+      driveOrbitPitch += (0.14 - driveOrbitPitch) * (1 - Math.exp(-4.5 * dt));
+    }
+
     if (isCockpit) {
+      const headYaw = Math.max(-1.45, Math.min(1.45, driveOrbitYaw));
+      const headPitch = Math.max(-0.36, Math.min(0.46, driveOrbitPitch - 0.14));
       if (spec.isBike) {
-        // Motorcycle Helmet First-Person View (leaning into turns over handlebars!)
+        // Motorcycle Helmet First-Person View (leaning into turns + free mouse head-look!)
         const eyeOffset = _toP.set(0, 1.56 + suspY * 0.35, -0.34);
         camera.position.copy(eyeOffset).applyMatrix4(playerBody.matrixWorld);
-        const lookLocal = _lookTarget.set(steerAngle * 4.0, 1.44 - bodyPitch * 1.8, -32);
+        const lookLocal = _lookTarget.set(
+          steerAngle * 4.0 - Math.sin(headYaw) * 32,
+          1.44 - bodyPitch * 1.8 - Math.sin(headPitch) * 26,
+          -0.34 - Math.cos(headYaw) * 32
+        );
         lookLocal.applyMatrix4(playerBody.matrixWorld);
         camera.lookAt(lookLocal);
       } else {
         if (steeringWheelMesh) {
           steeringWheelMesh.rotation.z = -steerAngle * 3.4;
         }
-        // Locked 0.000mm inside the 3D RHD driver's seat even at 250 km/h!
+        // Locked 0.000mm inside the 3D RHD driver's seat + free mouse head-look!
         const eyeOffset = _toP.set(0.36 + bodyRoll * 0.18, 1.43 + suspY * 0.35, -0.20);
         camera.position.copy(eyeOffset).applyMatrix4(playerBody.matrixWorld);
-        const lookLocal = _lookTarget.set(0.36 + steerAngle * 3.5, 1.33 - bodyPitch * 1.8, -32);
+        const lookLocal = _lookTarget.set(
+          0.36 + steerAngle * 3.5 - Math.sin(headYaw) * 32,
+          1.33 - bodyPitch * 1.8 - Math.sin(headPitch) * 26,
+          -0.20 - Math.cos(headYaw) * 32
+        );
         lookLocal.applyMatrix4(playerBody.matrixWorld);
         camera.lookAt(lookLocal);
       }
@@ -5913,18 +5992,12 @@
       camera.updateProjectionMatrix();
 
       const distMult = mode === 'FAR' ? 1.32 : 1.0;
-      if (driveOrbitIdle > 0) {
-        driveOrbitIdle -= dt;
-      } else {
-        driveOrbitYaw *= Math.exp(-4.5 * dt);
-        driveOrbitPitch += (0.14 - driveOrbitPitch) * (1 - Math.exp(-4.5 * dt));
-      }
-      if (Math.abs(driveOrbitYaw) > 0.02) {
+      if (Math.abs(driveOrbitYaw) > 0.015 || Math.abs(driveOrbitPitch - 0.14) > 0.015) {
         const orbitR = spec.camDist * distMult;
         const orbAng = heading + driveOrbitYaw;
         _camTarget.set(
           playerPos.x + Math.sin(orbAng) * orbitR,
-          playerPos.y + (spec.camHeight + 0.65) * distMult + Math.sin(driveOrbitPitch) * 2.4,
+          playerPos.y + (spec.camHeight + 0.65) * distMult + Math.sin(driveOrbitPitch) * 2.8,
           playerPos.z + Math.cos(orbAng) * orbitR
         );
         _lookTarget.copy(playerPos);

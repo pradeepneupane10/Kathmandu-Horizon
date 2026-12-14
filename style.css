@@ -36,6 +36,7 @@ body,
 
 #viewport { position: relative; }
 #canvas-mount canvas { display: block; width: 100% !important; height: 100% !important; }
+body.mouse-locked, body.mouse-locked * { cursor: none !important; }
 
 #nitro-vignette {
   position: absolute;

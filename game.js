@@ -1940,7 +1940,7 @@
   function loadGLB(url) {
     return new Promise((resolve, reject) => {
       gltfLoader.load(
-        `${url}?v=22`,
+        `${url}?v=23`,
         (gltf) => {
           loadedAssets++;
           if (loadingStatus) loadingStatus.textContent = `LOADING NEPAL WORLD ASSETS (${loadedAssets} / ${TOTAL_ASSETS})`;
@@ -2250,14 +2250,15 @@
         pos.x += nx * push;
         pos.z += nz * push;
         if (isDriving) {
-          const hitSpd = Math.abs(forwardVel);
-          if (CAR_SPECS[selectedVehicle]?.isBike && !isBikeCrashed && hitSpd >= 10.0) {
-            triggerBikeFall(nx, nz, hitSpd, 'BUILDING IMPACT');
+          const headOnSpd = -((-Math.sin(heading)) * nx + (-Math.cos(heading)) * nz) * forwardVel;
+          if (CAR_SPECS[selectedVehicle]?.isBike && !isBikeCrashed && bikeCrashGrace <= 0 && headOnSpd >= 19.5) {
+            triggerBikeFall(nx, nz, headOnSpd, 'BUILDING IMPACT');
             return;
           }
+          const hitSpd = Math.abs(forwardVel);
           if (hitSpd > 5) {
-            forwardVel *= 0.42;
-            shakeTimer = Math.max(shakeTimer, 0.16);
+            forwardVel *= 0.55;
+            shakeTimer = Math.max(shakeTimer, 0.14);
             window.horizonAudio.playCrash();
           }
         }
@@ -2461,7 +2462,7 @@
   }
 
   function toggleExitEnterVehicle() {
-    if (state !== 'playing' || isFalling) return;
+    if (state !== 'playing' || isFalling || isBikeCrashed) return;
 
     if (playerMode === 'driving') {
       // Exit current vehicle & leave it EMPTY and parked in the world!
@@ -2526,12 +2527,14 @@
         const ai = aiTraffic[near.idx];
         ai.u = (ai.u + 0.35) % 1;
         ai.knockX = 0; ai.knockZ = 0; ai.stunTimer = 0;
+        ai.laneOffset = ai.baseLane; ai.overtakeSide = 0; ai.overtakeYaw = 0;
         wantedLevel = Math.min(5, wantedLevel + 1);
         wantedDecayTimer = 22;
         updateWantedHUD();
       } else if (near.source === 'city') {
         const ci = innerCityAI[near.idx];
         ci.t = (ci.t + 0.45) % 0.92 + 0.04;
+        ci.curLane = ci.baseLane; ci.overtakeSide = 0; ci.overtakeYaw = 0;
         wantedLevel = Math.min(5, wantedLevel + 1);
         wantedDecayTimer = 22;
         updateWantedHUD();
@@ -2543,6 +2546,7 @@
       heading = near.heading;
       forwardVel = 0;
       lateralVel = 0;
+      bikeCrashGrace = 1.6;
       playerMode = 'driving';
 
       playerRoot.visible = true;
@@ -2611,13 +2615,17 @@
       });
       scene.add(mesh);
       const dir = i % 2 === 0 ? 1 : -1;
+      const homeLane = dir === 1 ? -3.5 : 3.5; // NEPAL LEFT-HAND DRIVING!
       aiTraffic.push({
         key: k,
         mesh,
         wheels,
         u: (i / trafficCount + 0.04) % 1,
         dir,
-        laneOffset: dir === 1 ? -3.5 : 3.5, // NEPAL LEFT-HAND DRIVING!
+        baseLane: homeLane,
+        laneOffset: homeLane,
+        overtakeSide: 0,
+        overtakeYaw: 0,
         speedU: (dir === 1 ? 0.0038 : -0.0035) * (CAR_SPECS[k].maxSpeedKmh / 140),
         radius: CAR_SPECS[k].radius,
         mass: CAR_SPECS[k].mass,
@@ -3110,6 +3118,7 @@
   const fallCamPos = new THREE.Vector3();
 
   let isBikeCrashed = false;
+  let bikeCrashGrace = 0;
   let bikeCrashTimer = 0;
   let bikeCrashDuration = 2.3;
   let bikeCrashRoll = 0;
@@ -3124,7 +3133,7 @@
   const riderCrashSpin = new THREE.Vector3();
 
   function triggerBikeFall(nx, nz, impactSpeedMs, causeLabel = 'COLLISION') {
-    if (isBikeCrashed || isFalling || playerMode !== 'driving') return;
+    if (isBikeCrashed || isFalling || playerMode !== 'driving' || bikeCrashGrace > 0) return;
     isBikeCrashed = true;
     bikeCrashTimer = 0;
     bikeCrashGroundY = playerPos.y;
@@ -3199,6 +3208,7 @@
 
   function recoverFromBikeFall() {
     isBikeCrashed = false;
+    bikeCrashGrace = 3.2;
     bikeCrashTimer = 0;
     if (playerCharGroup) {
       playerCharGroup.visible = false;
@@ -3355,6 +3365,7 @@
     spawnRegion = regionKey;
     isFalling = false;
     if (isBikeCrashed) recoverFromBikeFall();
+    bikeCrashGrace = 2.0;
     splashed = false;
     hideMarisOverlay();
 
@@ -3917,10 +3928,16 @@
         if (!tpl || !road.frames.length) continue;
         const mesh = tpl.clone(true);
         scene.add(mesh);
+        const cDir = c % 2 === 0 ? 1 : -1;
+        const cHome = cDir === 1 ? -3.1 : 3.1;
         innerCityAI.push({
           road,
           t: (0.10 + (c / Math.max(1, count)) * 0.78) % 0.92,
-          dir: c % 2 === 0 ? 1 : -1,
+          dir: cDir,
+          baseLane: cHome,
+          curLane: cHome,
+          overtakeSide: 0,
+          overtakeYaw: 0,
           mesh,
           wheels: collectWheels(mesh),
           key: k,
@@ -4661,6 +4678,7 @@
     }
 
     roadTime += dt;
+    if (bikeCrashGrace > 0) bikeCrashGrace = Math.max(0, bikeCrashGrace - dt);
     skyDome.position.copy(camera.position);
     skyUniforms.uTime.value = roadTime;
     for (const wu of waterUniformsList) wu.uTime.value = roadTime;
@@ -4687,35 +4705,134 @@
       }
     }
 
-    // Animate Inner-City Boulevard AI Cruisers (wheels spin + physical collision with player!)
+    // Animate Inner-City & Highway AI Traffic (Smooth Interpolation + Proactive Lane-Change Overtaking + Safe Braking!)
+    const pRadNow = playerMode === 'onfoot' ? 1.05 : (CAR_SPECS[selectedVehicle]?.radius || 1.5);
     for (const ci of innerCityAI) {
       const nF = ci.road.frames.length;
       if (nF < 2) continue;
-      const dC = Math.hypot(ci.mesh.position.x - playerPos.x, ci.mesh.position.z - playerPos.z);
-      const slowC = state === 'playing' && dC < 10 ? 0.2 : 1.0;
-      ci.t += ci.dir * 0.045 * slowC * dt;
-      if (ci.t >= 0.96) { ci.t = 0.96; ci.dir = -1; }
-      else if (ci.t <= 0.04) { ci.t = 0.04; ci.dir = 1; }
-      const idx = Math.floor(ci.t * (nF - 1));
-      const cf = ci.road.frames[idx];
-      const lat = ci.dir === 1 ? -3.0 : 3.0;
-      ci.mesh.position.copy(cf.pos).addScaledVector(cf.right, lat);
-      ci.mesh.position.y = cf.pos.y + ci.road.yBias;
-      ci.mesh.rotation.y = Math.atan2(cf.tangent.x * ci.dir, cf.tangent.z * ci.dir) + Math.PI;
-      for (const w of ci.wheels) w.rotation.x -= 12 * slowC * dt;
-      if (state === 'playing' && playerMode === 'driving' && !isBikeCrashed) {
-        const minC = (CAR_SPECS[selectedVehicle]?.radius || 1.5) + ci.radius;
-        if (dC < minC && dC > 0.02) {
-          const nx = (playerPos.x - ci.mesh.position.x) / dC;
-          const nz = (playerPos.z - ci.mesh.position.z) / dC;
-          playerPos.x += nx * (minC - dC + 0.25);
-          playerPos.z += nz * (minC - dC + 0.25);
-          if (CAR_SPECS[selectedVehicle]?.isBike && Math.abs(forwardVel) >= 10.5) {
-            triggerBikeFall(nx, nz, Math.abs(forwardVel), 'CITY TRAFFIC CRASH');
+
+      // Interpolate current frame for smooth curve-accurate lookahead
+      const fEx0 = ci.t * (nF - 1);
+      const k0 = Math.min(nF - 2, Math.max(0, Math.floor(fEx0)));
+      const k1 = k0 + 1;
+      const ka = fEx0 - k0;
+      const cf0 = ci.road.frames[k0];
+      const cf1 = ci.road.frames[k1];
+      const curTx0 = cf0.tangent.x + (cf1.tangent.x - cf0.tangent.x) * ka;
+      const curTz0 = cf0.tangent.z + (cf1.tangent.z - cf0.tangent.z) * ka;
+      const curTLen = Math.hypot(curTx0, curTz0) || 1;
+      const fwdX = (curTx0 / curTLen) * ci.dir;
+      const fwdZ = (curTz0 / curTLen) * ci.dir;
+
+      let slowC = 1.0;
+      let targetLaneC = ci.baseLane;
+      let laneRateC = 2.6;
+
+      const dxP = playerPos.x - ci.mesh.position.x;
+      const dzP = playerPos.z - ci.mesh.position.z;
+      const dC = Math.hypot(dxP, dzP);
+
+      if (state === 'playing' && dC < 58) {
+        const aheadDist = dxP * fwdX + dzP * fwdZ;
+        const segLen = Math.max(1.0, Math.hypot(cf1.pos.x - cf0.pos.x, cf1.pos.z - cf0.pos.z));
+        const pIdx = Math.max(0, Math.min(nF - 1, Math.round(fEx0 + ci.dir * (aheadDist / segLen))));
+        const pf = ci.road.frames[pIdx];
+        const pDistToRoad = Math.hypot(playerPos.x - pf.pos.x, playerPos.z - pf.pos.z);
+
+        if (pDistToRoad < 14.5) {
+          const playerRoadLat = (playerPos.x - pf.pos.x) * pf.right.x + (playerPos.z - pf.pos.z) * pf.right.z;
+          const safeLatGap = ci.radius + pRadNow + 1.95;
+          const maxLaneC = (ci.road.isHighway ? 7.2 : 6.4) - Math.min(1.55, ci.radius * 0.68);
+          const inWindow = aheadDist > -8 && aheadDist < 48 && Math.abs(playerRoadLat) < 10.5;
+          const blocksBase = Math.abs(playerRoadLat - ci.baseLane) < safeLatGap;
+          const keepPass = ci.overtakeSide !== 0 && aheadDist > -10 && aheadDist < 50;
+
+          if (inWindow && (blocksBase || keepPass)) {
+            const candLeft = Math.max(-maxLaneC, playerRoadLat - safeLatGap);
+            const candRight = Math.min(maxLaneC, playerRoadLat + safeLatGap);
+            const clearLeft = playerRoadLat - candLeft;
+            const clearRight = candRight - playerRoadLat;
+            const bias = ci.overtakeSide * (aheadDist < 12 ? 1.6 : 0.85);
+            if (clearRight + bias >= clearLeft) {
+              ci.overtakeSide = 1;
+              targetLaneC = candRight;
+            } else {
+              ci.overtakeSide = -1;
+              targetLaneC = candLeft;
+            }
+            const liveLatGap = Math.abs(playerRoadLat - ci.curLane);
+            const minClearLat = ci.radius + pRadNow + 0.95;
+            laneRateC = aheadDist > 0 && aheadDist < 18 ? 7.5 : 4.6;
+
+            if (aheadDist > 0 && aheadDist < ci.radius + pRadNow + 12.5 && liveLatGap < minClearLat) {
+              // Brake cleanly to a full stop if player is directly in front before lane change completes!
+              const stopZone = ci.radius + pRadNow + 4.8;
+              slowC = aheadDist <= stopZone ? 0.0 : Math.max(0.0, (aheadDist - stopZone) / 7.7);
+              laneRateC = 8.2;
+            } else if (aheadDist > -7 && aheadDist < 28 && liveLatGap >= minClearLat) {
+              slowC = 1.2; // Smooth decisive overtake once clear in open lane!
+            }
           } else {
-            forwardVel *= 0.6;
-            shakeTimer = Math.max(shakeTimer, 0.14);
-            window.horizonAudio.playCrash();
+            ci.overtakeSide = 0;
+          }
+        } else {
+          ci.overtakeSide = 0;
+        }
+      } else {
+        ci.overtakeSide = 0;
+      }
+
+      // Smoothly glide laterally into overtaking lane (or back to Nepal left lane) with realistic steering yaw!
+      const prevLaneC = ci.curLane;
+      ci.curLane += (targetLaneC - ci.curLane) * (1 - Math.exp(-laneRateC * dt));
+      const laneVelC = dt > 0.001 ? (ci.curLane - prevLaneC) / dt : 0;
+      const desiredYawC = -ci.dir * Math.max(-0.26, Math.min(0.26, laneVelC * 0.055));
+      ci.overtakeYaw += (desiredYawC - ci.overtakeYaw) * (1 - Math.exp(-9 * dt));
+
+      ci.t += ci.dir * 0.045 * slowC * dt;
+      if (ci.t >= 0.96) { ci.t = 0.96; ci.dir = -1; ci.baseLane = 3.1; ci.overtakeSide = 0; }
+      else if (ci.t <= 0.04) { ci.t = 0.04; ci.dir = 1; ci.baseLane = -3.1; ci.overtakeSide = 0; }
+
+      const fEx1 = ci.t * (nF - 1);
+      const j0 = Math.min(nF - 2, Math.max(0, Math.floor(fEx1)));
+      const j1 = j0 + 1;
+      const ja = fEx1 - j0;
+      const nf0 = ci.road.frames[j0];
+      const nf1 = ci.road.frames[j1];
+      const rx = nf0.right.x + (nf1.right.x - nf0.right.x) * ja;
+      const rz = nf0.right.z + (nf1.right.z - nf0.right.z) * ja;
+      const px = nf0.pos.x + (nf1.pos.x - nf0.pos.x) * ja + rx * ci.curLane;
+      const py = nf0.pos.y + (nf1.pos.y - nf0.pos.y) * ja + ci.road.yBias;
+      const pz = nf0.pos.z + (nf1.pos.z - nf0.pos.z) * ja + rz * ci.curLane;
+      const tx = (nf0.tangent.x + (nf1.tangent.x - nf0.tangent.x) * ja) * ci.dir;
+      const ty = (nf0.tangent.y + (nf1.tangent.y - nf0.tangent.y) * ja) * ci.dir;
+      const tz = (nf0.tangent.z + (nf1.tangent.z - nf0.tangent.z) * ja) * ci.dir;
+
+      ci.mesh.position.set(px, py, pz);
+      ci.mesh.rotation.order = 'YXZ';
+      ci.mesh.rotation.y = Math.atan2(-tx, -tz) + ci.overtakeYaw;
+      ci.mesh.rotation.x = Math.asin(Math.max(-0.35, Math.min(0.35, ty)));
+      for (const w of ci.wheels) w.rotation.x -= 12 * slowC * dt;
+
+      if (state === 'playing' && !isBikeCrashed) {
+        const dNowC = Math.hypot(playerPos.x - px, playerPos.z - pz);
+        const minC = pRadNow + ci.radius;
+        if (dNowC < minC && dNowC > 0.02) {
+          const nx = (playerPos.x - px) / dNowC;
+          const nz = (playerPos.z - pz) / dNowC;
+          playerPos.x += nx * (minC - dNowC + 0.25);
+          playerPos.z += nz * (minC - dNowC + 0.25);
+          if (playerMode === 'driving') {
+            const pVx = (-Math.sin(heading)) * forwardVel + Math.cos(heading) * lateralVel;
+            const pVz = (-Math.cos(heading)) * forwardVel - Math.sin(heading) * lateralVel;
+            const directSlam = Math.max(0, -(pVx * nx + pVz * nz));
+            if (CAR_SPECS[selectedVehicle]?.isBike && bikeCrashGrace <= 0 && directSlam >= 22.0) {
+              triggerBikeFall(nx, nz, directSlam, 'CITY TRAFFIC CRASH');
+            } else if (directSlam > 2.5) {
+              forwardVel *= 0.72;
+              shakeTimer = Math.max(shakeTimer, 0.11);
+              window.horizonAudio.playCrash();
+            }
           }
         }
       }
@@ -4756,8 +4873,8 @@
           const nz = toPz / dP;
           playerPos.x += nx * 0.35;
           playerPos.z += nz * 0.35;
-          if (CAR_SPECS[selectedVehicle]?.isBike && Math.abs(forwardVel) >= 10.0) {
-            triggerBikeFall(nx, nz, Math.abs(forwardVel) + 4, 'POLICE RAMMED YOUR BIKE');
+          if (CAR_SPECS[selectedVehicle]?.isBike && bikeCrashGrace <= 0 && Math.abs(forwardVel) >= 22.0) {
+            triggerBikeFall(nx, nz, Math.abs(forwardVel), 'POLICE RAMMED YOUR BIKE');
           } else {
             shakeTimer = Math.max(shakeTimer, 0.12);
           }
@@ -4810,21 +4927,83 @@
       b.mesh.rotation.z = Math.sin(roadTime * 1.4 + b.phase) * 0.05;
     }
 
-    // Update AI Traffic with CONTINUOUS Fractional Interpolation + Realistic Impact Knockback & Spin!
+    // Update AI Traffic with CONTINUOUS Fractional Interpolation + Proactive Lane-Change Overtaking + Safe Braking!
+    const pfRing = roadFrames[nearestIdx] || roadFrames[0];
+    const pDistToRing = Math.hypot(playerPos.x - pfRing.pos.x, playerPos.z - pfRing.pos.z);
+    const playerRingLat = (playerPos.x - pfRing.pos.x) * pfRing.right.x + (playerPos.z - pfRing.pos.z) * pfRing.right.z;
+
     for (const ai of aiTraffic) {
       if (ai.hitCooldown > 0) ai.hitCooldown -= dt;
       if (ai.stunTimer > 0) ai.stunTimer = Math.max(0, ai.stunTimer - dt);
 
-      // Lane-aware AI braking: only slow if player is directly AHEAD in the SAME lane!
+      // Compute current road tangent along AI direction for accurate lookahead
+      const curExact = ai.u * ROAD_SAMPLES;
+      const ci0 = Math.floor(curExact) % ROAD_SAMPLES;
+      const ci1 = (ci0 + 1) % ROAD_SAMPLES;
+      const cAlpha = curExact - Math.floor(curExact);
+      const cf0 = roadFrames[ci0];
+      const cf1 = roadFrames[ci1];
+      const cTx0 = cf0.tangent.x + (cf1.tangent.x - cf0.tangent.x) * cAlpha;
+      const cTz0 = cf0.tangent.z + (cf1.tangent.z - cf0.tangent.z) * cAlpha;
+      const cTLen = Math.hypot(cTx0, cTz0) || 1;
+      const aiFwdX = (cTx0 / cTLen) * ai.dir;
+      const aiFwdZ = (cTz0 / cTLen) * ai.dir;
+
+      let speedMult = ai.stunTimer > 0 ? 0.18 : 1.0;
+      let targetLane = ai.baseLane;
+      let laneRate = 2.5;
+
       const dxA = playerPos.x - ai.mesh.position.x;
       const dzA = playerPos.z - ai.mesh.position.z;
-      const dToPlayerAhead = Math.hypot(dxA, dzA);
-      const aiFwdX = -Math.sin(ai.mesh.rotation.y);
-      const aiFwdZ = -Math.cos(ai.mesh.rotation.y);
-      const aheadDot = dToPlayerAhead > 0.1 ? (dxA * aiFwdX + dzA * aiFwdZ) / dToPlayerAhead : 0;
-      const latSep = Math.abs(dxA * aiFwdZ - dzA * aiFwdX);
-      const playerBlockingLane = state === 'playing' && dToPlayerAhead < 14 && aheadDot > 0.65 && latSep < 2.8 && Math.abs(forwardVel) < 4;
-      const speedMult = ai.stunTimer > 0 ? 0.18 : (playerBlockingLane ? 0.18 : 1.0);
+      const dToPlayer = Math.hypot(dxA, dzA);
+
+      if (state === 'playing' && ai.stunTimer <= 0 && dToPlayer < 64 && pDistToRing < 16.5) {
+        const aheadDist = dxA * aiFwdX + dzA * aiFwdZ;
+        const safeLatGap = ai.radius + pRadNow + 2.0;
+        const maxLane = ROAD_HALF_W - Math.min(1.6, ai.radius * 0.68);
+        const inWindow = aheadDist > -8 && aheadDist < 54 && Math.abs(playerRingLat) < 11.5;
+        const blocksBase = Math.abs(playerRingLat - ai.baseLane) < safeLatGap;
+        const keepPass = ai.overtakeSide !== 0 && aheadDist > -10 && aheadDist < 56;
+
+        if (inWindow && (blocksBase || keepPass)) {
+          const candLeft = Math.max(-maxLane, playerRingLat - safeLatGap);
+          const candRight = Math.min(maxLane, playerRingLat + safeLatGap);
+          const clearLeft = playerRingLat - candLeft;
+          const clearRight = candRight - playerRingLat;
+          const bias = ai.overtakeSide * (aheadDist < 12 ? 1.6 : 0.85);
+          if (clearRight + bias >= clearLeft) {
+            ai.overtakeSide = 1;
+            targetLane = candRight;
+          } else {
+            ai.overtakeSide = -1;
+            targetLane = candLeft;
+          }
+          const liveLatGap = Math.abs(playerRingLat - ai.laneOffset);
+          const minClearLat = ai.radius + pRadNow + 1.0;
+          laneRate = aheadDist > 0 && aheadDist < 20 ? 7.6 : 4.5;
+
+          if (aheadDist > 0 && aheadDist < ai.radius + pRadNow + 13.5 && liveLatGap < minClearLat) {
+            // Emergency smooth stop if directly blocked before lane change clears player!
+            const stopZone = ai.radius + pRadNow + 5.2;
+            speedMult = aheadDist <= stopZone ? 0.0 : Math.max(0.0, (aheadDist - stopZone) / 8.3);
+            laneRate = 8.4;
+          } else if (aheadDist > -8 && aheadDist < 32 && liveLatGap >= minClearLat) {
+            speedMult = 1.22; // Crisp, confident overtake in the open lane!
+          }
+        } else {
+          ai.overtakeSide = 0;
+        }
+      } else {
+        ai.overtakeSide = 0;
+      }
+
+      // Smoothly change lane + tilt vehicle nose visually into the turn!
+      const prevLane = ai.laneOffset;
+      ai.laneOffset += (targetLane - ai.laneOffset) * (1 - Math.exp(-laneRate * dt));
+      const laneVel = dt > 0.001 ? (ai.laneOffset - prevLane) / dt : 0;
+      const desiredYaw = -ai.dir * Math.max(-0.26, Math.min(0.26, laneVel * 0.055));
+      ai.overtakeYaw += (desiredYaw - ai.overtakeYaw) * (1 - Math.exp(-9 * dt));
+
       ai.u = (ai.u + ai.speedU * speedMult * dt + 1) % 1;
 
       // Integrate knockback physics (damped spring back to lane — only when clear of player!)
@@ -4868,12 +5047,22 @@
 
       ai.mesh.position.set(px, py, pz);
       ai.mesh.rotation.order = 'YXZ';
-      ai.mesh.rotation.y = Math.atan2(-tx, -tz) + ai.knockYaw;
+      ai.mesh.rotation.y = Math.atan2(-tx, -tz) + ai.overtakeYaw + ai.knockYaw;
       ai.mesh.rotation.x = Math.asin(Math.max(-0.35, Math.min(0.35, ty)));
       ai.mesh.rotation.z = ai.knockRoll;
 
       const wheelSpin = Math.abs(ai.speedU * speedMult) * 3400 * dt * 2.1;
       for (const w of ai.wheels) w.rotation.x -= wheelSpin;
+
+      // Gentle solid separation if walking on foot directly into the side of a stopped/passing car
+      if (state === 'playing' && playerMode === 'onfoot') {
+        const dFoot = Math.hypot(playerPos.x - px, playerPos.z - pz);
+        const minFoot = ai.radius + 0.8;
+        if (dFoot < minFoot && dFoot > 0.02) {
+          playerPos.x += ((playerPos.x - px) / dFoot) * (minFoot - dFoot + 0.12);
+          playerPos.z += ((playerPos.z - pz) / dFoot) * (minFoot - dFoot + 0.12);
+        }
+      }
     }
 
     // AI-to-AI Same-Lane Spacing (no ghosting through slower trucks!) + Chain Collisions
@@ -4897,7 +5086,7 @@
               b.knockRollVel += 3.0;
               b.stunTimer = 1.3;
             }
-          } else if (a.dir === b.dir) {
+          } else if (a.dir === b.dir && Math.abs(a.laneOffset - b.laneOffset) < 2.8) {
             // Smoothly separate same-lane AI cars so faster cars don't clip through trucks!
             const aheadGap = ((b.u - a.u) * a.dir + 1) % 1;
             if (aheadGap < 0.5) a.u = (a.u - a.dir * 0.002 + 1) % 1;
@@ -5470,7 +5659,7 @@
       if (extraHit.road.id === 'prithvi' && uH >= 0.16 && uH <= 0.46 && hLat < -(SHOULDER_HALF_W - spec.radius * 0.65)) {
         const minB = -(SHOULDER_HALF_W - spec.radius * 0.65);
         playerPos.addScaledVector(extraHit.frame.right, minB - hLat);
-        if (spec.isBike && !isBikeCrashed && Math.abs(forwardVel) >= 16.0) {
+        if (spec.isBike && !isBikeCrashed && bikeCrashGrace <= 0 && Math.abs(forwardVel) >= 22.0) {
           triggerBikeFall(extraHit.frame.right.x, extraHit.frame.right.z, Math.abs(forwardVel), 'CLIFF WALL WIPEOUT');
           renderer.render(scene, camera);
           return;
@@ -5521,49 +5710,57 @@
 
         if (ai.hitCooldown <= 0) {
           ai.hitCooldown = 0.26;
-          const impactSpeed = Math.max(9, Math.abs(closingVel) + 7);
+          const directSlam = Math.max(0, -closingVel);
+          const impactSpeed = Math.max(4, directSlam + 3);
           const hitSideDot = nx * _right.x + nz * _right.z;
 
-          // 1. Player recoil, yaw deflection & suspension slam
-          heading += hitSideDot * (0.12 + 0.22 * playerShare);
-          suspVel = -(2.4 + 2.8 * playerShare);
-          bodyRoll += hitSideDot * (0.12 + 0.14 * playerShare);
-          shakeTimer = Math.min(0.42, 0.16 + impactSpeed * 0.006);
+          // 1. Smooth anti-stick recoil (gentle on light brush, dramatic on hard slam!)
+          const intensity = Math.min(1.0, directSlam / 14.0);
+          heading += hitSideDot * (0.04 + 0.20 * playerShare * intensity);
+          suspVel = -(0.8 + 3.2 * playerShare * intensity);
+          bodyRoll += hitSideDot * (0.04 + 0.16 * playerShare * intensity);
+          shakeTimer = Math.min(0.38, 0.08 + impactSpeed * 0.006);
 
-          // 2. AI vehicle violent knockback, fishtail spinout, suspension rock & stun
-          const aiImpulse = impactSpeed * (0.75 + 1.45 * aiShare);
+          // 2. AI vehicle knockback, fishtail spinout, suspension rock & stun (scaled to real impact!)
+          const aiImpulse = impactSpeed * (0.45 + 1.35 * aiShare);
           ai.knockVx += -nx * aiImpulse;
           ai.knockVz += -nz * aiImpulse;
-          ai.knockYawVel += (hitSideDot >= 0 ? -1 : 1) * (2.8 + 5.2 * aiShare);
-          ai.knockRollVel += (hitSideDot >= 0 ? 1 : -1) * (3.2 + 4.5 * aiShare);
-          ai.stunTimer = 1.8 + 1.4 * aiShare;
+          ai.knockYawVel += (hitSideDot >= 0 ? -1 : 1) * (1.2 + 4.8 * aiShare * intensity);
+          ai.knockRollVel += (hitSideDot >= 0 ? 1 : -1) * (1.4 + 4.2 * aiShare * intensity);
+          ai.stunTimer = directSlam >= 7 ? (1.4 + 1.2 * aiShare) : 0.45;
 
-          // 3. 3D Impact Sparks & Smoke at contact midpoint
-          const midX = (playerPos.x + ai.mesh.position.x) * 0.5;
-          const midY = playerPos.y + 0.9;
-          const midZ = (playerPos.z + ai.mesh.position.z) * 0.5;
-          for (let sp = 0; sp < 14; sp++) {
-            const isSpark = sp < 10;
-            const pm = new THREE.Mesh(
-              new THREE.SphereGeometry(isSpark ? 0.14 : 0.42, 5, 5),
-              new THREE.MeshBasicMaterial({ color: isSpark ? 0xfbbf24 : 0x94a3b8, transparent: true, opacity: 0.9 })
-            );
-            pm.position.set(midX, midY, midZ);
-            scene.add(pm);
-            particles.push({
-              mesh: pm,
-              vx: (Math.random() - 0.5) * 14,
-              vy: 2.5 + Math.random() * 8,
-              vz: (Math.random() - 0.5) * 14,
-              grav: isSpark ? -16 : -1,
-              life: isSpark ? 0.42 : 0.65,
-            });
+          // 3. 3D Impact Sparks & Smoke at contact midpoint (only on real hits, lightweight for 4GB RAM)
+          if (directSlam >= 5) {
+            const midX = (playerPos.x + ai.mesh.position.x) * 0.5;
+            const midY = playerPos.y + 0.9;
+            const midZ = (playerPos.z + ai.mesh.position.z) * 0.5;
+            const sparkCount = isLowRAM ? 8 : 12;
+            for (let sp = 0; sp < sparkCount; sp++) {
+              const isSpark = sp < sparkCount - 3;
+              const pm = new THREE.Mesh(
+                new THREE.SphereGeometry(isSpark ? 0.14 : 0.42, 5, 5),
+                new THREE.MeshBasicMaterial({ color: isSpark ? 0xfbbf24 : 0x94a3b8, transparent: true, opacity: 0.9 })
+              );
+              pm.position.set(midX, midY, midZ);
+              scene.add(pm);
+              particles.push({
+                mesh: pm,
+                vx: (Math.random() - 0.5) * 14,
+                vy: 2.5 + Math.random() * 8,
+                vz: (Math.random() - 0.5) * 14,
+                grav: isSpark ? -16 : -1,
+                life: isSpark ? 0.42 : 0.65,
+              });
+            }
           }
 
-          window.horizonAudio.playCrash();
-          breakSkillChain();
-          if (spec.isBike && !isBikeCrashed && impactSpeed >= 11.0) {
-            triggerBikeFall(nx, nz, impactSpeed, `HIT ${CAR_SPECS[ai.key].name.toUpperCase()}`);
+          if (directSlam >= 3.5) {
+            window.horizonAudio.playCrash();
+            if (directSlam >= 9.0) breakSkillChain();
+          }
+          // Only eject bike rider on a GENUINE high-speed head-on slam (~80 km/h+), NEVER on light touch or grazing!
+          if (spec.isBike && !isBikeCrashed && bikeCrashGrace <= 0 && directSlam >= 22.0) {
+            triggerBikeFall(nx, nz, directSlam, `HIT ${CAR_SPECS[ai.key].name.toUpperCase()}`);
             break;
           }
         }
@@ -5590,8 +5787,8 @@
         const pVz = _fwd.z * forwardVel + _right.z * lateralVel;
         const closing = pVx * nx + pVz * nz;
         if (closing < 0) {
-          if (spec.isBike && !isBikeCrashed && Math.abs(closing) >= 10.5) {
-            triggerBikeFall(nx, nz, Math.abs(closing), `HIT PARKED ${CAR_SPECS[pv.key].name.toUpperCase()}`);
+          if (spec.isBike && !isBikeCrashed && bikeCrashGrace <= 0 && (-closing) >= 22.0) {
+            triggerBikeFall(nx, nz, -closing, `HIT PARKED ${CAR_SPECS[pv.key].name.toUpperCase()}`);
             break;
           }
           const bounce = -closing * 1.25;
